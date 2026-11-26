@@ -190,7 +190,8 @@ the voice scripts read, and the tools never print it.
 | `tasker-scene-builder` | template | Designs a reusable scene, its callbacks and lifecycle; uses known XML shapes or falls back to UI steps. |
 | `tasker-scene-xml` | prompt | Tasker scene XML reference: elements, geometry and the importer's quirks. |
 
-All 13 prompts of the `android-automation` group and all 7 templates of the `tasker` group are new in 4.3.0.
+All 14 prompts of the `android-automation` group and all 7 templates of the `tasker` group are new in 4.3.0,
+except `android-event-bus` (next release).
 Only `android-proot-phone-ops`, `phone-voice-assistant` and `tasker-scene-xml` existed before. If
 one is missing from your install, `mcp-prompts catalog --profile android-automation` shows what
 your version has.
