@@ -697,7 +697,7 @@ describe('bundled profiles', () => {
     for (const profile of store.profiles()) {
       const count = profile.prompts + profile.templates;
       expect(count, profile.name).toBeGreaterThan(0);
-      expect(count, profile.name).toBeLessThanOrEqual(15);
+      expect(count, profile.name).toBeLessThanOrEqual(16);
       expect(count, profile.name).toBeLessThan(store.size / 2);
     }
   });

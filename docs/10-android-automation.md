@@ -173,6 +173,7 @@ the voice scripts read, and the tools never print it.
 | `termux-api-commands` | template | Safe use of `termux-*` commands: catalogue, flags, JSON output, the permission each needs, consent rules. |
 | `termux-proot-bridge` | template | Builds or debugs the bridge between native Termux, the PRoot, Tasker and the agents (RUN_COMMAND → ssh `127.0.0.1:8023`). |
 | `phone-agent-handoff` | prompt | Who does what among the phone agents and the main session, and the exact shape of a handoff and a report. |
+| `android-event-bus` | prompt | Waiting for phone events on MQTT `phone/events/<kind>` with `wait_event`: schema, publishers, QoS, `reason`, fallback to `notif-wait.py`. |
 | `android-proot-phone-ops` | template | How the phone link works from PRoot: adb loopback, uid 2000, root, services, diagnostics. |
 | `phone-voice-assistant` | template | Persona and rules for the hands-free voice assistant. |
 
