@@ -128,6 +128,31 @@ A leaf's gate is the minimum. When a step needs more under the router prompt's c
 Only `mia/lights/mood`, `mia/lights/effect`, `mia/lights/off` and `mia/lights/sound` publish
 without confirmation. See the safety model in section 5.
 
+**Availability.** Every leaf has a `When` column. It holds the preconditions that must all be met right now:
+
+| When | Checked with (read-only) |
+|---|---|
+| `always` | nothing |
+| `adb` | `phone_status`: the adb link |
+| `screen` | `phone_status`: adb up, screen awake and not locked |
+| `mqtt` | `wait_event("*", timeout_s=1)` can subscribe |
+| `voice` | `phone_status`: the mic and speaker server |
+| `native` | `phone_status`: native Termux ssh |
+| `gh` | `gh auth status` |
+
+The router checks these before it routes.
+- **When a check fails,** the router answers `Not available now: <reason>`, says what would fix it, and offers the nearest leaf that is available. It does not try the leaf to see what happens.
+- **Diagnostics and `Ask > Clarify` are `always`,** so they still work when everything else is down.
+- **`agent.lock` is not a precondition.** A busy screen means wait, not unavailable.
+
+**Aliases.** Short spoken names lead straight into the tree, in English and Czech:
+- `lights` and `světla` open the Lights branch;
+- `zhasni` goes to `Lights > Off`;
+- `status` goes to `Diagnostics > Phone status`;
+- `poznámky` goes to `Research > Ask the notebook`.
+
+An alias matches the whole request, or the start of it followed by a value ("lights: calm"). It never changes a leaf's gate or its `When`. The router fixtures (`src/testing/fixtures/android-automation-router.menu.json`) cover aliases: each fixture with an `alias` field must land under that alias's target.
+
 ## 3. Install and use
 
 ### Profiles
