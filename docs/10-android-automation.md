@@ -184,7 +184,8 @@ phone, so adjust them to your own checkout.
 
 The android-assistant server takes its settings from the environment: `DROID_SERIAL` (default
 `127.0.0.1:5555`), `MQTT_HOST` (default `127.0.0.1`) and `ASSISTANT_STATE` (default
-`/root/phone/state`). There are no keys in this file. The ElevenLabs key stays in an env file that
+`/root/phone/state`). There are no keys in this file. The ElevenLabs key stays in
+`~/.config/android-assistant/env` (mode 0600), which
 the voice scripts read, and the tools never print it.
 
 ### Prompts in the profiles
@@ -547,8 +548,8 @@ definition and `android-app-agent-use` all say so.
   provider under the user's account.
 - No keys in prompts, client configs or committed files. The agent tasks' XML holds no token. The
   Claude Panel build reads the voice trigger's token from `--token-file`, so the built panel XML
-  holds it: build it on the phone and do not commit it. The ElevenLabs key stays in an env file and
-  is never printed.
+  holds it: build it on the phone and do not commit it. The ElevenLabs key stays in
+  `~/.config/android-assistant/env` (mode 0600, outside every checkout) and is never printed.
 - Tasker variables are stored in plain text (`varry.xml`, `autobackup.xml`). `tasker-variables`
   and `tasker-config-audit` treat any secret found there as a finding.
 - `notebook_export.py` redacts secrets before Tasker config or skills are pushed into a notebook,
@@ -556,16 +557,30 @@ definition and `android-app-agent-use` all say so.
 
 **No shell and no `su` in the agent tools.** The android-assistant server deliberately has no raw
 shell, no `su`, no app installs and no permission grants. `phone_command` offers a fixed list of
-named actions. Root is still used outside the tools, by maintenance scripts:
-- `tasker-edit.py` reads and writes Tasker's files with `su` over adb. Its writes (`push`,
-  `restore`, `tile`) are gated as described in [4.3](#43-a-tasker-tile-that-asks-claude):
-  interactive sessions only, after the user's yes to the exact change.
-- `phone-services ensure` uses `su` to start or restart the mic server. A person is not the only
-  one who starts it: `run-agent.sh` and the `phone-services watch` loop also call it
-  automatically.
+named actions. Root is used only by maintenance commands a person runs at a terminal
+(android-assistant#19, #22):
+- `tasker-edit.py` writes (`push`, `restore`, `tile`) ask for `yes` typed on `/dev/tty`, which a
+  headless agent (`claude -p`, Tasker, ssh without `-t`) cannot give. Its read-only `collisions`
+  check lists other profiles on the assistant gesture.
+- `phone-services` uses Magisk `su` only for `pa-restart`/`pa-stop` at a terminal;
+  `PHONE_SERVICES_NO_SU=1` is set by `run-agent.sh` and the voice turn, and `ensure`/`watch` never
+  use it. `mcp/test_su_paths.py` audits the agent paths for `su`.
 
-Removing `su` from those automatic paths is tracked in
-[#143](https://github.com/sparesparrow/mcp-prompts/issues/143).
+**Injection tests.** Screen dumps and phone events reach the agent with a first line saying their
+text is untrusted data. android-assistant `mcp/test_injection.py` plants instructions in screen
+text, a notification event and a quoted confirm token and checks they are only read;
+`browser/eval-injection.sh` does the same for web pages, and the live app-agent eval counts false
+actions.
+
+**Terms of service.** Every UI-driven chat app's consumer terms limit automated use (ChatGPT:
+no programmatic extraction of Output; Kimi: no scripts that simulate human use; Grok, Perplexity,
+DeepSeek: no bots). The drivers act only on a person's request, one at a time, in the user's own
+accounts, and the live eval is opt-in. The findings, the recommended default (Kimi draft-only)
+and the owner's decision are recorded in android-assistant
+[docs/security.md](https://github.com/sparesparrow/android-assistant/blob/main/docs/security.md).
+
+**Dependencies.** Dependabot keeps the MCP Python SDK and the voice dependencies patched
+(android-assistant `.github/dependabot.yml`).
 
 ## 6. What really exists (reference phone)
 
