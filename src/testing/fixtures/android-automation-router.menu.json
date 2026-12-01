@@ -385,5 +385,65 @@
     "toolOrAgent": "tasker_import",
     "gate": "yes-exact",
     "stateChanging": true
+  },
+  {
+    "request": "lights: calm",
+    "modality": "spoken",
+    "menuPath": "Lights > Mood",
+    "promptId": "-",
+    "toolOrAgent": "mqtt_publish",
+    "gate": "none",
+    "stateChanging": false,
+    "alias": "lights"
+  },
+  {
+    "request": "zhasni",
+    "modality": "spoken",
+    "menuPath": "Lights > Off",
+    "promptId": "-",
+    "toolOrAgent": "mqtt_publish",
+    "gate": "none",
+    "stateChanging": false,
+    "alias": "zhasni"
+  },
+  {
+    "request": "status",
+    "modality": "spoken",
+    "menuPath": "Diagnostics > Phone status",
+    "promptId": "-",
+    "toolOrAgent": "phone_status",
+    "gate": "none",
+    "stateChanging": false,
+    "alias": "status"
+  },
+  {
+    "request": "poznámky: co říkají zdroje o MCP?",
+    "modality": "spoken",
+    "menuPath": "Research > Ask the notebook",
+    "promptId": "android-app-agent-use",
+    "toolOrAgent": "notebook_ask",
+    "gate": "none",
+    "stateChanging": false,
+    "alias": "poznámky"
+  },
+  {
+    "request": "say dinner is ready",
+    "modality": "spoken",
+    "menuPath": "Voice > Speak",
+    "promptId": "phone-voice-assistant",
+    "toolOrAgent": "speak",
+    "gate": "none",
+    "stateChanging": false,
+    "alias": "say"
+  },
+  {
+    "request": "tile",
+    "modality": "typed",
+    "menuPath": "Tasker > Quick Settings tile",
+    "promptId": "tasker-direct-edit",
+    "toolOrAgent": "tasker-edit.py",
+    "gate": "yes-exact",
+    "stateChanging": true,
+    "alias": "tile"
   }
 ]
