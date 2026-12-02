@@ -1,4 +1,48 @@
-# Release Notes - v3.14.0
+# Release notes
+
+## 4.5.0
+
+### Checkpoint reviews, and agents that know when to use them
+- New template `checkpoint-review`: look back and plan ahead (achieved, state, what is next, other
+  directions, helpful skills and MCP servers, cost, deployability and paid use, prompt upkeep,
+  Claude Code features), with depth and output set by `trigger`: `pre-compact`, `pull-request`,
+  `handoff` or `milestone`.
+- Prompts can declare `metadata.triggers`. The server's MCP instructions then tell the model, in any
+  MCP client, to use them unprompted at those moments.
+- Claude Code plugin: a `checkpoint` skill, a PreCompact hook that makes every compaction summary end
+  with a checkpoint, and a reminder after compaction (`MCP_PROMPTS_CHECKPOINT_HOOKS=off` turns the
+  hooks off). The hook texts are generated from the library and checked by a test. They reach plugin
+  users with the plugin's pin to 4.5.0, after this version is published.
+
+### Templates
+- Blocks: `{{#if name}}`, `{{#if name == "v"}}` / `!=` with `{{else if}}` and `{{else}}`, `{{#unless}}`,
+  `{{#each list}}` (`this`, `this.field`, `@index`, `@number`, `@first`, `@last`) and `{{> id}}` partials
+  (#12, #14, #15). Malformed blocks stay as text and are reported in a new `warnings` field.
+- `mcp-prompts render <id> [--var name=value] [--vars file.json] [--json]` prints a prompt or a filled
+  template, for scripts, hooks and generated files.
+- `ai-self-improvement-orchestrator` no longer uses Jinja and fills completely.
+
+### Library
+- New group and profile `agent-workflow`: `checkpoint-review`, `agents-md`, `claude-md-shim`,
+  `repo-consolidation`, `learning-cycle-report`, `pr-description`, `commit-message`,
+  `code-review-checklist`, plus the `sdlc` templates (which had no profile).
+- `software-dev`, `embedded-iot` and `learning-loop` serve `checkpoint-review` (and a few workflow
+  templates); 105 prompts in all.
+
+### Fixes
+- Servers sharing a state directory no longer overwrite each other: changes are made under a lock
+  file with a version check, as with Postgres. Before, four servers recording 100 deletions kept 31 to
+  37 of them, and an update made from a stale read overwrote another server's change (#11).
+- Exported Agent Skills explain template blocks.
+- Docs: templates guide rewritten; CLAUDE.md lists eight tools and the right list limits.
+
+### Upgrading
+Nothing to change. A template whose text happened to contain `{{#if …}}`, `{{else}}` or `{{/each}}`
+now treats them as blocks; before, they were reported as unfilled placeholders.
+
+---
+
+## 3.14.0 (archived notes)
 
 ## 🎉 New Release
 
