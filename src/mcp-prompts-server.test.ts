@@ -4,7 +4,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { createMcpServer, type McpServerOptions } from './mcp-prompts-server';
+import { buildInstructions, createMcpServer, triggerHints, type McpServerOptions } from './mcp-prompts-server';
 import { PromptStore } from './prompt-store';
 import { makeFixtureLibrary, type FixtureLibrary } from './testing/fixture-library';
 
@@ -280,6 +280,34 @@ describe('context budget', () => {
     expect(instructions).toContain('next_offset');
     // The usage notes stay short: they are in the model's context all the time.
     expect(instructions.length).toBeLessThan(2_000);
+  });
+
+  it('names prompts whose metadata.triggers ask to be used unprompted, and the moments to use them', async () => {
+    const store = new PromptStore();
+    await store.add({
+      id: 'checkpoint-review', name: 'Checkpoint review', content: 'Review for {{trigger}}', isTemplate: true, tags: ['checkpoint'],
+      variables: ['trigger'],
+      metadata: { triggers: ['pre-compact', 'pull-request', 'handoff', 'night-shift'], triggerArgument: 'trigger' },
+    });
+    await store.add({ id: 'plain', name: 'Plain', content: 'c', isTemplate: false, tags: [], metadata: { triggers: 'not-a-list' } });
+    const instructions = (await connect({ store })).getInstructions() ?? '';
+    expect(instructions).toContain('without being asked');
+    expect(instructions).toMatch(/checkpoint-review.*trigger/s);
+    expect(instructions).toMatch(/context window is nearly full/);
+    expect(instructions).toMatch(/pull request/);
+    expect(instructions).toMatch(/another agent/);
+    // Unknown moments are passed on as written; a malformed triggers field is ignored.
+    expect(instructions).toContain('night-shift');
+    expect(instructions).not.toMatch(/\bplain\b/);
+    // With prompts exposed but no tools, the hint names the MCP prompt instead of apply_template.
+    const promptsOnly = buildInstructions({ expose: ['prompts'], readOnly: true, triggers: triggerHints(store) });
+    expect(promptsOnly).toMatch(/MCP prompt checkpoint-review/);
+    expect(promptsOnly).not.toContain('apply_template');
+  });
+
+  it('gives no trigger hints when no served prompt has triggers', async () => {
+    const instructions = (await connect({ store: await library() })).getInstructions() ?? '';
+    expect(instructions).not.toContain('without being asked');
   });
 
   it('refuses a page over 50 prompts', async () => {

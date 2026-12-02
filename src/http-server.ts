@@ -147,7 +147,7 @@ function buildRoutes(store: PromptStore, serverOptions: ServerOptions, access: A
       run: args => store.delete(z.object({ id: z.string() }).parse(args).id),
     },
     apply_template: {
-      description: "Fill a template prompt's {{variables}} and return the resulting text.",
+      description: "Fill a template prompt's {{variables}} and blocks ({{#if}}, {{#each}}, {{> id}}) and return the resulting text.",
       run: args => {
         const { id, variables } = z.object({ id: z.string(), variables: z.record(z.string(), z.any()) }).parse(args);
         return store.applyTemplate(id, variables);
@@ -299,8 +299,15 @@ function buildRoutes(store: PromptStore, serverOptions: ServerOptions, access: A
       handler: (req, res) => {
         const { variables } = ApplyTemplateBody.parse(req.body ?? {});
         const rendered = store.render(req.params.id, variables);
-        // `result` is the text, as before; `missing` and `unused` say whether it is complete.
-        res.json({ id: req.params.id, result: rendered.text, missing: rendered.missing, unused: rendered.unused });
+        // `result` is the text, as before; `missing` and `unused` say whether it is complete, and
+        // `warnings` (only when there are some) names block tags and partials left as text.
+        res.json({
+          id: req.params.id,
+          result: rendered.text,
+          missing: rendered.missing,
+          unused: rendered.unused,
+          ...(rendered.warnings ? { warnings: rendered.warnings } : {}),
+        });
       },
     },
     {

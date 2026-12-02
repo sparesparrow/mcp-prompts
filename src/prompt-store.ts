@@ -5,9 +5,11 @@ import * as path from 'path';
 import { logger } from './utils.js';
 import { SKILL_FILE, skillToPrompt } from './skills.js';
 import { FileStateBackend, PromptConflictError, PromptStaleError, PromptStorageError, type StateBackend, type StateSnapshot } from './state-backend.js';
+import { renderTemplate, TemplateError, type RenderedTemplate } from './template.js';
 
 export { PromptConflictError, PromptStaleError, PromptStorageError } from './state-backend.js';
 export type { StateBackend, StateSnapshot } from './state-backend.js';
+export { renderTemplate, templateVariables, type RenderedTemplate } from './template.js';
 
 // Shared by the MCP stdio server and the HTTP server, so both serve the same prompts the same way.
 
@@ -136,14 +138,6 @@ export interface PromptStats {
   sources: { bundled: number; catalog: number; user: number; session: number };
 }
 
-export interface RenderedTemplate {
-  text: string;
-  /** Placeholders left in the text because no value was given for them. */
-  missing: string[];
-  /** Values that were given but that the template does not use (often a misspelt name). */
-  unused: string[];
-}
-
 /** A prompt lookup or operation failed because the prompt does not exist. */
 export class PromptNotFoundError extends Error {
   constructor(id: string) {
@@ -212,51 +206,6 @@ function summarize(prompt: StoredPrompt): PromptSummary {
     createdAt: prompt.createdAt,
     version: prompt.version,
     ...(typeof language === 'string' ? { language } : {})
-  };
-}
-
-function stringifyValue(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
-}
-
-// {{name}} with optional spaces inside the braces. A trailing ^ (as in bash's ${name^}) upper-cases
-// the first letter of the value, which the bundled Gradle templates use for task names.
-// The spaces are trimmed in code: with \s* on both sides of a lazy group the pattern took time
-// cubic in the length of an unclosed "{{   ...", and a prompt may be a megabyte long.
-const PLACEHOLDER = /\{\{([^{}]+)\}\}/g;
-
-/**
- * Fills {{name}} placeholders in one pass over the text, so a value that itself contains {{other}}
- * is inserted as written instead of being filled in by a later variable.
- */
-export function renderTemplate(content: string, variables: Record<string, unknown>): RenderedTemplate {
-  const has = (name: string) =>
-    Object.prototype.hasOwnProperty.call(variables, name) && variables[name] !== undefined && variables[name] !== null;
-  const missing = new Set<string>();
-  const used = new Set<string>();
-  const text = content.replace(PLACEHOLDER, (placeholder: string, inner: string) => {
-    const rawName = inner.trim();
-    // Braces around nothing but spaces are text, not a placeholder.
-    if (rawName === '') return placeholder;
-    if (has(rawName)) {
-      used.add(rawName);
-      return stringifyValue(variables[rawName]);
-    }
-    if (rawName.endsWith('^') && has(rawName.slice(0, -1))) {
-      const name = rawName.slice(0, -1);
-      used.add(name);
-      const value = stringifyValue(variables[name]);
-      return value.charAt(0).toUpperCase() + value.slice(1);
-    }
-    missing.add(rawName);
-    return placeholder;
-  });
-  return {
-    text,
-    missing: Array.from(missing),
-    unused: Object.keys(variables).filter(name => !used.has(name))
   };
 }
 
@@ -1237,10 +1186,24 @@ export class PromptStore {
     if (!prompt.isTemplate) {
       throw new PromptUsageError(`Prompt "${prompt.name}" is not a template`);
     }
-    return renderTemplate(prompt.content, variables);
+    // {{> id}} includes another prompt this view serves.
+    const partial = (other: string) => {
+      try {
+        return this.get(other).content;
+      } catch (error) {
+        if (error instanceof PromptNotFoundError) return undefined;
+        throw error;
+      }
+    };
+    try {
+      return renderTemplate(prompt.content, variables, { partial });
+    } catch (error) {
+      if (error instanceof TemplateError) throw new PromptUsageError(error.message);
+      throw error;
+    }
   }
 
-  /** Fills {{name}} placeholders of a template prompt; a variable left out stays as a literal {{name}}. */
+  /** Fills a template prompt (placeholders and blocks); a variable left out stays as a literal {{name}}. */
   applyTemplate(id: string, variables: Record<string, unknown>): string {
     return this.render(id, variables).text;
   }

@@ -75,6 +75,69 @@ export function selectionNote(store: PromptStore, profiles: string[] = []): stri
 }
 
 /**
+ * Moments a prompt can ask, in `metadata.triggers`, to be used at without the user asking for it.
+ * Other words are passed on to the model as written.
+ */
+export const TRIGGER_MOMENTS: Record<string, string> = {
+  'pre-compact': 'the context window is nearly full, or before compacting the conversation',
+  'pull-request': 'before opening or updating a pull request',
+  handoff: 'before handing work to another agent, a subagent or a later session',
+  milestone: 'after finishing a milestone, or when asked to look back and plan ahead',
+  'session-start': 'at the start of a session on a project you have not seen yet',
+  stuck: 'after the same approach has failed twice',
+};
+
+/** A served prompt that asks to be used at certain moments (its `metadata.triggers`). */
+export interface TriggerHint {
+  id: string;
+  isTemplate: boolean;
+  moments: string[];
+  /** The template variable to set to the moment's name (`metadata.triggerArgument`). */
+  argument?: string;
+}
+
+/** Most prompts named in the trigger hints; the hints are in the model's context all the time. */
+const MAX_TRIGGER_HINTS = 5;
+
+/** The prompts of a store that declare metadata.triggers, in id order. Malformed entries are ignored. */
+export function triggerHints(store: PromptStore): TriggerHint[] {
+  const hints: TriggerHint[] = [];
+  for (const prompt of store.all()) {
+    const metadata = prompt.metadata as Record<string, unknown> | undefined;
+    const triggers = metadata?.triggers;
+    if (!Array.isArray(triggers)) continue;
+    const moments = triggers.filter((moment): moment is string => typeof moment === 'string' && moment.trim() !== '').map(moment => moment.trim());
+    if (moments.length === 0) continue;
+    const argument = typeof metadata?.triggerArgument === 'string' && prompt.isTemplate ? metadata.triggerArgument : undefined;
+    hints.push({ id: prompt.id, isTemplate: prompt.isTemplate === true, moments, ...(argument ? { argument } : {}) });
+  }
+  return hints.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, MAX_TRIGGER_HINTS);
+}
+
+function triggerLines(hints: TriggerHint[], expose: Capability[]): string[] {
+  if (hints.length === 0) return [];
+  const lines = ['', 'Use these without being asked, at the moments named:'];
+  for (const hint of hints) {
+    const moments = hint.moments.map(moment => {
+      const said = TRIGGER_MOMENTS[moment];
+      return said ? `${said} (${moment})` : moment;
+    }).join('; ');
+    let how: string;
+    if (expose.includes('tools')) {
+      how = hint.isTemplate
+        ? `apply_template with id ${hint.id}${hint.argument ? ` and ${hint.argument} set to the moment in brackets` : ''}`
+        : `get_prompt with id ${hint.id}`;
+    } else if (expose.includes('prompts')) {
+      how = `the MCP prompt ${hint.id}${hint.argument ? ` with ${hint.argument} set to the moment in brackets` : ''}`;
+    } else {
+      how = `${RESOURCE_SCHEME}${hint.id}`;
+    }
+    lines.push(`- ${moments}: ${how}, then follow the text.`);
+  }
+  return lines;
+}
+
+/**
  * Usage notes that MCP clients put in the model's context, so it knows how to use what this
  * install exposes without a separate skill.
  */
@@ -84,6 +147,8 @@ export function buildInstructions(options: {
   selectionNote?: string;
   /** Where changes are saved: 'file' (a state directory) and 'postgres' survive a restart. */
   storage?: 'memory' | 'file' | 'postgres';
+  /** Served prompts that ask to be used at certain moments. */
+  triggers?: TriggerHint[];
 }): string {
   const tools = options.expose.includes('tools');
   const prompts = options.expose.includes('prompts');
@@ -111,10 +176,11 @@ export function buildInstructions(options: {
       '1. list_categories shows the categories this server serves and how many prompts each holds.',
       '2. list_prompts with `category` (add `tags`, `search` or `isTemplate` to narrow it). Tags match any of the ones given, so a broad tag also returns unrelated prompts. When has_more is true, call it again with offset set to next_offset.',
       '3. get_prompt with the id. The result is JSON; its `variables` array names every value the template needs.',
-      '4. apply_template with the id and a value for every variable. Plain {{name}} replacement: a variable you leave out stays as a literal {{name}}.',
+      '4. apply_template with the id and a value for every variable. A variable you leave out stays as a literal {{name}}, except one that only decides an {{#if}} block, which may be left out.',
       '5. apply_template names the variables it could not fill (`missing`); use the text only when that list is empty.',
     );
   }
+  lines.push(...triggerLines(options.triggers ?? [], options.expose));
   if (options.readOnly) {
     lines.push('', 'Read-only: this install has no add_prompt, update_prompt or delete_prompt.');
   } else if (tools) {
@@ -167,7 +233,15 @@ export async function createMcpServer(options: McpServerOptions = {}): Promise<M
 
   const server = new McpServer(
     { name: 'mcp-prompts', version: packageVersion() },
-    { instructions: buildInstructions({ expose, readOnly, selectionNote: selectionNote(prompts, options.profiles), storage: prompts.storage }) }
+    {
+      instructions: buildInstructions({
+        expose,
+        readOnly,
+        selectionNote: selectionNote(prompts, options.profiles),
+        storage: prompts.storage,
+        triggers: triggerHints(prompts),
+      }),
+    }
   );
 
   // A store opened here (and its database connections) ends with the server.
@@ -246,6 +320,7 @@ const RenderSchema = z.object({
   text: z.string().describe('The template with the given values filled in'),
   missing: z.array(z.string()).describe('Placeholders left in the text because no value was given'),
   unused: z.array(z.string()).describe('Values given that the template does not use'),
+  warnings: z.array(z.string()).optional().describe('Block tags or partials that could not be used and were left in the text as written'),
 });
 const CategoriesSchema = z.object({
   categories: z.array(z.object({ category: z.string(), count: z.number(), templates: z.number() })),
@@ -399,7 +474,9 @@ function registerTools(server: McpServer, store: PromptStore, readOnly: boolean,
     description:
       'Fill a template prompt\'s {{variables}} and return the resulting text. Only prompts with isTemplate true can be applied. ' +
       'A placeholder with no value stays in the text as written and is named in `missing`; a value the template does not use is named in `unused`. ' +
-      '{{name^}} inserts the value with its first letter upper-cased.',
+      '{{name^}} inserts the value with its first letter upper-cased. Templates may also hold blocks: {{#if name}} or {{#if name == "value"}} with ' +
+      '{{else if …}} and {{else}}, {{#unless name}}, {{#each list}} (a list, a JSON array string or one item per line) and {{> other-id}}; ' +
+      'a variable read only by a condition may be left out.',
     inputSchema: ApplyTemplateInput,
     outputSchema: RenderSchema,
     annotations: READ_ONLY,
@@ -414,6 +491,7 @@ function registerTools(server: McpServer, store: PromptStore, readOnly: boolean,
     if (rendered.unused.length > 0) {
       notes.push(`Not used by this template: ${rendered.unused.join(', ')} (check the spelling against get_prompt's variables).`);
     }
+    if (rendered.warnings) notes.push(`Left as text: ${rendered.warnings.join('; ')}.`);
     // The filled text stays a block of its own so it can be used as it is.
     return result(
       [text(rendered.text), ...(notes.length > 0 ? [text(`[mcp-prompts] ${notes.join(' ')}`)] : [])],
