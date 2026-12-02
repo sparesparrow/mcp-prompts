@@ -18,6 +18,7 @@
     "examples",
     "scripts",
     "!scripts/__pycache__",
+    "!scripts/sync-plugin-hooks.ts",
     "data/prompts",
     "deploy",
     "migrations"
@@ -59,7 +60,8 @@
     "lint:fix": "eslint src --ext .ts,.js --fix",
     "type-check": "tsc --noEmit",
     "prepublishOnly": "pnpm run build",
-    "site": "pnpm run build && pnpm --dir site install --frozen-lockfile && pnpm --dir site run build"
+    "site": "pnpm run build && pnpm --dir site install --frozen-lockfile && pnpm --dir site run build",
+    "sync:plugin": "tsx scripts/sync-plugin-hooks.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

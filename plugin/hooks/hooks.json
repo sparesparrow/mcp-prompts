@@ -1,0 +1,30 @@
+{
+  "description": "Checkpoint reviews (mcp-prompts checkpoint-review): compaction summaries end with a checkpoint, and the session is reminded of it afterwards. MCP_PROMPTS_CHECKPOINT_HOOKS=off turns both off.",
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/checkpoint-hook.mjs", "pre-compact"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/checkpoint-hook.mjs", "after-compact"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
