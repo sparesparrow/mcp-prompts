@@ -4,13 +4,15 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { logger } from './utils.js';
 import { createMcpServer, packageVersion, type McpServerOptions } from './mcp-prompts-server.js';
 import { formatCatalog, formatInstallSnippets, formatProfiles, type ProfileListing } from './install-commands.js';
-import { HELP_TEXT, OptionsError, openConfiguredStore, openStore, resolveOptions } from './server-options.js';
-import { PromptStorageError } from './prompt-store.js';
+import { HELP_TEXT, OptionsError, openConfiguredStore, openStore, resolveOptions, type CommandLine } from './server-options.js';
+import { PromptNotFoundError, PromptStorageError, PromptUsageError, type PromptStore } from './prompt-store.js';
+import * as fs from 'fs';
 import { exportSkills } from './skills.js';
 
 // The `mcp-prompts` binary: serves MCP over stdio, or with `catalog` / `config` shows what an install
-// can serve and how to install exactly that, and with `export` writes it as Agent Skills. Options come from flags, environment variables and a
-// config file (see server-options.ts).
+// can serve and how to install exactly that, with `export` writes it as Agent Skills, and with
+// `render` prints one prompt or filled template. Options come from flags, environment variables and
+// a config file (see server-options.ts).
 
 export { createMcpServer, type McpServerOptions } from './mcp-prompts-server.js';
 
@@ -22,7 +24,45 @@ export async function startMcpServer(options: McpServerOptions = {}) {
   return server;
 }
 
-const COMMANDS = ['profiles', 'catalog', 'config', 'export'];
+const COMMANDS = ['profiles', 'catalog', 'config', 'export', 'render'];
+
+/**
+ * mcp-prompts render: prints a plain prompt as it is, or a template filled with --vars and --var.
+ * The text goes to stdout unchanged, so it can be redirected into a file; what is missing or was
+ * left as text goes to stderr, and makes the exit code 1 so a script notices.
+ */
+function renderCommand(store: PromptStore, commandLine: CommandLine): number {
+  const id = commandLine.target as string;
+  let values: Record<string, unknown> = {};
+  if (commandLine.varsFile !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(fs.readFileSync(commandLine.varsFile, 'utf8'));
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('it is not a JSON object');
+      values = parsed as Record<string, unknown>;
+    } catch (error) {
+      process.stderr.write(`mcp-prompts: cannot read --vars ${commandLine.varsFile}: ${error instanceof Error ? error.message : String(error)}\n`);
+      return 2;
+    }
+  }
+  values = { ...values, ...commandLine.vars };
+  try {
+    const prompt = store.get(id);
+    if (!prompt.isTemplate) {
+      process.stdout.write(commandLine.json ? `${JSON.stringify({ id, text: prompt.content, missing: [], unused: Object.keys(values) }, null, 2)}\n` : prompt.content);
+      return 0;
+    }
+    const rendered = store.render(id, values);
+    process.stdout.write(commandLine.json ? `${JSON.stringify({ id, ...rendered }, null, 2)}\n` : rendered.text);
+    if (rendered.missing.length > 0) process.stderr.write(`warning: not filled: ${rendered.missing.map(name => `{{${name}}}`).join(', ')}\n`);
+    if (rendered.unused.length > 0) process.stderr.write(`warning: not used by ${id}: ${rendered.unused.join(', ')}\n`);
+    for (const warning of rendered.warnings ?? []) process.stderr.write(`warning: ${warning}\n`);
+    return rendered.missing.length > 0 || rendered.warnings ? 1 : 0;
+  } catch (error) {
+    if (!(error instanceof PromptNotFoundError) && !(error instanceof PromptUsageError)) throw error;
+    process.stderr.write(`mcp-prompts: ${error.message}${error instanceof PromptNotFoundError ? ' (mcp-prompts catalog lists the ids the options serve)' : ''}\n`);
+    return 1;
+  }
+}
 
 /**
  * Runs the command line. Resolves to an exit code for commands that finish, or undefined once the
@@ -45,8 +85,14 @@ export async function main(
         ? '--mode http is gone: mcp-prompts serves MCP over stdio; start the HTTP server with mcp-prompts-http'
         : `unknown --mode "${mode}" (mcp-prompts serves MCP over stdio; mcp-prompts-http serves HTTP)`);
     }
-    if (json && command !== 'catalog' && command !== 'profiles' && command !== 'export') {
-      throw new OptionsError('--json goes with the catalog, profiles and export commands');
+    if (json && command !== 'catalog' && command !== 'profiles' && command !== 'export' && command !== 'render') {
+      throw new OptionsError('--json goes with the catalog, profiles, export and render commands');
+    }
+    if (command === 'render' && resolved.commandLine.target === undefined) {
+      throw new OptionsError('render needs the id of a prompt, as in: mcp-prompts render checkpoint-review --var trigger=handoff');
+    }
+    if ((resolved.commandLine.vars !== undefined || resolved.commandLine.varsFile !== undefined) && command !== 'render') {
+      throw new OptionsError('--var and --vars go with the render command');
     }
     if (command === 'export' && resolved.commandLine.skills === undefined) {
       throw new OptionsError('export needs --skills <dir>, the directory to write the skills to');
@@ -110,6 +156,8 @@ export async function main(
       process.stdout.write(`${commandLine.json ? JSON.stringify(listing, null, 2) : formatProfiles(listing)}\n`);
     } else if (commandLine.command === 'catalog') {
       process.stdout.write(`${commandLine.json ? JSON.stringify(store.catalog(), null, 2) : formatCatalog(store.catalog())}\n`);
+    } else if (commandLine.command === 'render') {
+      return renderCommand(store, commandLine);
     } else if (commandLine.command === 'export') {
       const result = exportSkills(store.all(), commandLine.skills as string);
       for (const skipped of result.skipped) process.stderr.write(`warning: ${skipped.id} not exported: ${skipped.reason}\n`);

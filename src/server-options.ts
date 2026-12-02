@@ -85,6 +85,10 @@ export const HELP_TEXT = `Usage:
                                         write what the options select as Agent Skills:
                                         <dir>/<name>/SKILL.md, for Claude Code, Codex and other
                                         CLIs (a --dir of such folders is read back as prompts)
+  mcp-prompts render <id> [--var name=value]... [--vars <file.json>] [options] [--json]
+                                        print a prompt, or a template filled with the values, for
+                                        scripts and hooks (mcp-prompts render agents-md --vars
+                                        repo.json > AGENTS.md); exit code 1 if a value is missing
   mcp-prompts-http [options]            serve the HTTP API, with MCP at /mcp
   (start and serve are accepted before the options, as in "mcp-prompts start", and change nothing)
 
@@ -209,6 +213,12 @@ export interface CommandLine {
   url?: string;
   /** export: the directory the skills are written to. */
   skills?: string;
+  /** render: the id of the prompt to print. */
+  target?: string;
+  /** render: values from --var name=value, which win over --vars. */
+  vars?: Record<string, string>;
+  /** render: a JSON file of values (lists for {{#each}} included). */
+  varsFile?: string;
 }
 
 const ARG_OPTIONS = {
@@ -228,6 +238,8 @@ const ARG_OPTIONS = {
   name: { type: 'string' },
   url: { type: 'string' },
   skills: { type: 'string' },
+  var: { type: 'string', multiple: true },
+  vars: { type: 'string' },
   mode: { type: 'string', short: 'm' },
 } as const;
 
@@ -247,7 +259,16 @@ export function parseCommandLine(argv: readonly string[], cwd: string = process.
     throw new OptionsError(message.split('. ')[0]);
   }
   const { values, positionals } = parsed;
-  if (positionals.length > 1) throw new OptionsError(`unexpected argument "${positionals[1]}"`);
+  // render takes the prompt id as a second argument; every other command takes none.
+  const maxPositionals = positionals[0] === 'render' ? 2 : 1;
+  if (positionals.length > maxPositionals) throw new OptionsError(`unexpected argument "${positionals[maxPositionals]}"`);
+  let vars: Record<string, string> | undefined;
+  for (const assignment of values.var ?? []) {
+    const equals = assignment.indexOf('=');
+    if (equals <= 0) throw new OptionsError(`--var needs name=value, not "${assignment}"`);
+    vars ??= {};
+    vars[assignment.slice(0, equals).trim()] = assignment.slice(equals + 1);
+  }
 
   const layer: OptionLayer = {};
   if (values.profile) layer.profiles = parseProfiles('--profile', values.profile);
@@ -271,6 +292,9 @@ export function parseCommandLine(argv: readonly string[], cwd: string = process.
     name: values.name,
     url: values.url,
     skills: values.skills ? resolvePath(values.skills, cwd) : undefined,
+    target: positionals[0] === 'render' ? positionals[1] : undefined,
+    vars,
+    varsFile: values.vars ? resolvePath(values.vars, cwd) : undefined,
   };
 }
 

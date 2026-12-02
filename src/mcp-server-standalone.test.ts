@@ -268,7 +268,37 @@ describe('mcp-prompts commands', () => {
     expect(bad.stderr).toContain('mcp-prompts --help');
     expect(bad.stdout).toBe('');
     expect(run(['catalogue']).stderr).toContain('unknown command "catalogue"');
-    expect(run(['--json']).stderr).toContain('--json goes with the catalog, profiles and export commands');
+    expect(run(['--json']).stderr).toContain('--json goes with the catalog, profiles, export and render commands');
+  }, 30_000);
+
+  it('render prints a template filled from --vars and --var (which wins), and a plain prompt as it is', () => {
+    const vars = path.join(fixture.root, 'vars.json');
+    fs.writeFileSync(vars, JSON.stringify({ who: 'file', place: 'Brno' }));
+    const filled = run(['render', 'a-greet', '--prompts-dir', fixture.library, '--vars', vars, '--var', 'who=Ada']);
+    expect(filled).toMatchObject({ status: 0, stdout: 'Hello Ada from Brno', stderr: '' });
+    expect(run(['render', 'a-plain', '--prompts-dir', fixture.library])).toMatchObject({ status: 0, stdout: 'a-plain content' });
+    const json = JSON.parse(run(['render', 'a-greet', '--json', '--prompts-dir', fixture.library, '--var', 'who=x', '--var', 'place=y=z']).stdout);
+    expect(json).toEqual({ id: 'a-greet', text: 'Hello x from y=z', missing: [], unused: [] });
+  }, 30_000);
+
+  it('render exits 1 with the text and a warning when a value is missing, and 1 for an unknown id', () => {
+    const partial = run(['render', 'a-greet', '--prompts-dir', fixture.library, '--var', 'who=Ada']);
+    expect(partial.status).toBe(1);
+    expect(partial.stdout).toBe('Hello Ada from {{place}}');
+    expect(partial.stderr).toContain('warning: not filled: {{place}}');
+    const unknown = run(['render', 'nope', '--prompts-dir', fixture.library]);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toContain('nope');
+    // Selections apply: a prompt the options leave out is not there to render.
+    expect(run(['render', 'a-greet', '--prompts-dir', fixture.library, '--profile', 'notes']).status).toBe(1);
+  }, 30_000);
+
+  it('render refuses a missing id, a malformed --var and --var without render', () => {
+    expect(run(['render', '--prompts-dir', fixture.library]).stderr).toContain('render needs the id of a prompt');
+    expect(run(['render', 'a-greet', '--var', 'novalue', '--prompts-dir', fixture.library]).stderr).toContain('--var needs name=value');
+    expect(run(['catalog', '--var', 'a=b']).stderr).toContain('--var and --vars go with the render command');
+    expect(run(['render', 'a', 'b']).stderr).toContain('unexpected argument "b"');
+    expect(run(['catalog', 'extra']).stderr).toContain('unexpected argument "extra"');
   }, 30_000);
 
   it('profiles lists the library\'s profiles, what each serves and what none serves', () => {
