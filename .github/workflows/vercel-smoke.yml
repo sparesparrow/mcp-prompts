@@ -79,7 +79,10 @@ jobs:
           set -euo pipefail
           for profile in $(node -p 'Object.keys(require("./data/prompts/profiles.json").profiles).join(" ")'); do
             echo "::group::MCP profile: $profile"
-            pnpm exec node deploy/smoke-test.mjs --expect-read-only --max-prompts 20 \
+            # The same ceilings as the library tests (src/prompt-store.test.ts): android-phone is the
+            # union of two profiles and may serve 30, every other profile 20.
+            max=20; [ "$profile" = android-phone ] && max=30
+            pnpm exec node deploy/smoke-test.mjs --expect-read-only --max-prompts "$max" \
               --url "http://127.0.0.1:3003/mcp?profile=$profile"
             echo "::endgroup::"
           done
