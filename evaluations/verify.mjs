@@ -138,7 +138,7 @@ async function agentWorkflow() {
     String((await apply(agentsMd.id, required)).missing.length),
     String((await list({ category: 'sdlc', isTemplate: true })).length),
     /the closest of ([a-z, ]+?)\./.exec(commitText)[1].split(',').map(s => s.trim()).join(','),
-    String(/For each phase|one row per phase: ([^.]+)\./.exec(cycle.content)[1].split(',').length),
+    String(/one row per phase: ([^.]+)\./.exec(cycle.content)[1].split(',').length),
     /\{\{#if (\w+)\}\}\n## Next/.exec(pr.content)[1],
   ];
   await client.close();
