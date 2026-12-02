@@ -14,6 +14,7 @@ import {
   UpdatePromptParams,
   nextVersion,
   renderTemplate,
+  templateVariables,
   type Selection,
 } from './prompt-store';
 import { makeFixtureLibrary, type FixtureLibrary } from './testing/fixture-library';
@@ -686,7 +687,7 @@ describe('bundled profiles', () => {
   const served = (name: string) => store.selectProfiles([name]).all();
 
   it('have no entry that matches nothing in the library', () => {
-    expect(store.profileNames).toEqual(['software-dev', 'embedded-iot', 'mia-vehicle', 'voice-home', 'android-automation', 'claude-panel', 'tasker-automation', 'android-phone', 'learning-loop', 'liberty-citations']);
+    expect(store.profileNames).toEqual(['software-dev', 'agent-workflow', 'embedded-iot', 'mia-vehicle', 'voice-home', 'android-automation', 'claude-panel', 'tasker-automation', 'android-phone', 'learning-loop', 'liberty-citations']);
     for (const profile of store.profiles()) {
       expect(profile.warnings, profile.name).toEqual([]);
       expect(profile.description.length, profile.name).toBeGreaterThan(20);
@@ -716,16 +717,17 @@ describe('bundled profiles', () => {
     ]));
   });
 
-  // apply_template does plain {{name}} replacement, so a Jinja block or an undeclared placeholder
-  // in a profile's template would always come back unfilled.
+  // A Jinja block, a malformed block or an undeclared variable in a profile's template would
+  // always come back unfilled from apply_template.
   it('serve only templates that apply_template can fill', () => {
     for (const profile of store.profiles()) {
       for (const p of served(profile.name).filter(p => p.isTemplate)) {
         const content = String(p.content ?? '');
         expect(content, `${profile.name}: ${p.id}`).not.toMatch(/\{%/);
         const declared = new Set((p.variables ?? []).map(v => (typeof v === 'string' ? v : v.name)));
-        const used = [...content.matchAll(/\{\{\s*([A-Za-z_]\w*)\s*\}\}/g)].map(m => m[1]);
-        expect(used.filter(name => !declared.has(name)), `${profile.name}: ${p.id}`).toEqual([]);
+        const { variables, errors } = templateVariables(content);
+        expect(errors, `${profile.name}: ${p.id}`).toEqual([]);
+        expect(variables.filter(name => !declared.has(name)), `${profile.name}: ${p.id}`).toEqual([]);
       }
     }
   });

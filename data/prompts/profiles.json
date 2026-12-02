@@ -2,14 +2,19 @@
   "$comment": "Profiles: ready-made selections of this library, each for one kind of work. An install that names one (--profile <name>, MCP_PROMPTS_PROFILE, or ?profile=<name> in an HTTP URL) serves only these prompts, so list_prompts returns a fraction of the library. Entries are groups (directories), prompt ids or tag:<tag>, as for --prompts and --templates; 'prompts' lists plain prompts and 'templates' lists templates. Run 'mcp-prompts profiles' to see what each serves and which prompts are in none.",
   "profiles": {
     "software-dev": {
-      "description": "Analysing and reviewing a software project: an orchestrator per project type and the architecture, security and test analysts.",
+      "description": "Analysing and reviewing a software project: an orchestrator per project type, the architecture, security and test analysts, checkpoint reviews, pull request text and a code review checklist. Add agent-workflow (software-dev,agent-workflow) for the whole agent workflow.",
       "prompts": ["main-agents", "subagents", "software-design-life-story-analogy"],
-      "templates": "none"
+      "templates": ["checkpoint-review", "pr-description", "code-review-checklist"]
+    },
+    "agent-workflow": {
+      "description": "Workflow for coding agents, to combine with any other profile (embedded-iot,agent-workflow): checkpoint reviews before compaction, pull requests and handoffs, slice and review briefs, the local merge gate and retros, AGENTS.md and CLAUDE.md, pull request and commit text, code review, repository consolidation and learning-cycle logs.",
+      "prompts": "none",
+      "templates": ["agent-workflow", "sdlc"]
     },
     "embedded-iot": {
       "description": "Firmware, Raspberry Pi and Android work and the bridges between devices, with the MIA repository's pull-request workflow.",
       "prompts": ["orchestration_main_embedded_iot", "orchestration_main_multiplatform_iot", "orchestration_main_android_app", "subagents"],
-      "templates": ["claudepy-workflows", "embedded", "mia-dev"]
+      "templates": ["claudepy-workflows", "embedded", "mia-dev", "checkpoint-review"]
     },
     "mia-vehicle": {
       "description": "The MIA in-car assistant at run time: climate, diagnostics, maintenance, navigation, emergencies, car voice and GPIO.",
@@ -44,7 +49,7 @@
     "learning-loop": {
       "description": "The self-improvement loop: the seven cognitive-layer instructions and the analyzer that turns results into learnings.",
       "prompts": ["cognitive"],
-      "templates": ["learning-loop-analyzer"]
+      "templates": ["learning-loop-analyzer", "checkpoint-review", "learning-cycle-report"]
     },
     "liberty-citations": {
       "description": "Czech libertarian writing backed by verified, page-cited quotes, for the liberty-citations skill and its toolkit: the router, the citation rules and tool reference, finding and checking quotes, Czech texts with drug prohibition as home turf, Stoky posts from idea to submission, the Fórum Svobodného přístavu on Facebook, timestamped quotes from Kanál Svobodného přístavu videos, parody dabing subtitles, and toolkit setup and corpus upkeep.",

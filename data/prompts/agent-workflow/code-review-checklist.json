@@ -1,0 +1,36 @@
+{
+  "id": "code-review-checklist",
+  "name": "Code review checklist",
+  "description": "A focused review of a change: correctness, tests, security and maintainability, with severity, file:line, failing scenario and fix per finding.",
+  "content": "Review this change{{#if language}} in {{language}}{{/if}}.\n\nWhat it is meant to do:\n{{summary}}\n\nGo through these in order and report only what you find:\n1. Correctness: does it do what the summary says? Off-by-one errors, unhandled errors, empty or missing input.\n2. Tests: is each new behaviour covered? Name behaviour that is not.\n3. Security: input validation, secrets in code, injection, unsafe defaults.\n4. Maintainability: naming, duplication, anything that will be hard to change.\n\nFor each finding give severity (blocker, major, minor), file and line, the failing scenario (input or state, wrong result) and a fix in one sentence. When a finding is a pattern, say where else it occurs. If a section has nothing to report, say so in one line.\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "summary",
+      "description": "What the change is meant to do",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "language",
+      "description": "Programming language, e.g. TypeScript",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "review",
+    "code",
+    "checklist",
+    "agent-workflow"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "claude/sparrow-ai-tech-docs-45bjmk (PR #115, closed)"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

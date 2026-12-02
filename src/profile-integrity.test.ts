@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PromptStore, renderTemplate } from './prompt-store';
+import { PromptStore, renderTemplate, templateVariables } from './prompt-store';
 
 // MP-3: Profile integrity suite.
 //
@@ -30,9 +30,9 @@ function declaredVars(p: { variables?: unknown }): Set<string> {
   return new Set(vars.map(v => (typeof v === 'string' ? v : (v as { name: string }).name)).filter(Boolean));
 }
 
-/** All {{name}} placeholders used in a string. */
+/** All variables a template reads: {{name}} placeholders and the names its blocks test or loop over. */
 function usedPlaceholders(content: string): string[] {
-  return [...content.matchAll(/\{\{\s*([A-Za-z_]\w*)\s*\}\}/g)].map(m => m[1]);
+  return templateVariables(content).variables;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,8 +87,9 @@ describe('profile template fillability', () => {
       for (const p of served(profile.name).filter(p => p.isTemplate)) {
         const content = String(p.content ?? '');
         const values = Object.fromEntries([...declaredVars(p)].map(name => [name, `<${name}>`]));
-        const result = renderTemplate(content, values);
+        const result = renderTemplate(content, values, { partial: id => store.get(id).content });
         expect(result.missing, `${profile.name}: ${p.id} missing after render`).toEqual([]);
+        expect(result.warnings ?? [], `${profile.name}: ${p.id} has block tags left as text`).toEqual([]);
         expect(result.text, `${profile.name}: ${p.id} still has {{ after render`).not.toContain('{{');
       }
     }

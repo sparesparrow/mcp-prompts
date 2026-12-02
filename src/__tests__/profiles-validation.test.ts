@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { matchesEntry, PromptStore } from '../prompt-store';
+import { matchesEntry, PromptStore, templateVariables } from '../prompt-store';
 
 const LIBRARY = path.join(__dirname, '..', '..', 'data', 'prompts');
 const PROFILES_PATH = path.join(LIBRARY, 'profiles.json');
-const KNOWN_JINJA = 'ai-self-improvement-orchestrator';
 
 type Selector = 'all' | 'none' | string[];
 
@@ -102,27 +101,26 @@ describe('bundled profiles validation', () => {
     ]);
   });
 
-  it('uses only mustache placeholders that apply_template can fill', () => {
+  it('uses only placeholders and blocks that apply_template can fill, each variable declared', () => {
     for (const prompt of store.all()) {
-      if (!prompt.isTemplate || prompt.id === KNOWN_JINJA) continue;
+      if (!prompt.isTemplate) continue;
       const content = String(prompt.content ?? '');
       expect(content, `${prompt.id}: Jinja block`).not.toMatch(/\{%|%\}/);
       const declared = new Set((prompt.variables ?? []).map(variable => (typeof variable === 'string' ? variable : variable.name)));
-      for (const match of content.matchAll(/\{\{([^{}]*)\}\}/g)) {
-        const raw = match[1].trim();
-        if (raw === '') continue;
-        expect(raw, `${prompt.id}: {{${raw}}} is not a mustache variable`).toMatch(/^[A-Za-z_]\w*\^?$/);
-        const name = raw.endsWith('^') ? raw.slice(0, -1) : raw;
+      const { variables, partials, errors } = templateVariables(content);
+      expect(errors, `${prompt.id}: malformed blocks`).toEqual([]);
+      for (const name of variables) {
+        expect(name, `{{${name}}} in ${prompt.id} is not a mustache variable`).toMatch(/^[A-Za-z_]\w*$/);
         expect(declared.has(name), `${prompt.id}: {{${name}}} is not declared in variables`).toBe(true);
       }
+      for (const id of partials) expect(byId.has(id), `${prompt.id}: {{> ${id}}} names no prompt`).toBe(true);
     }
   });
 
-  it('keeps Jinja out of every template but the known unprofiled one', () => {
+  it('keeps Jinja out of every prompt', () => {
     const offenders = store.all()
       .filter(prompt => prompt.isTemplate && /\{%|%\}/.test(String(prompt.content ?? '')))
-      .map(prompt => prompt.id)
-      .filter(id => id !== KNOWN_JINJA);
+      .map(prompt => prompt.id);
     expect(offenders).toEqual([]);
   });
 
