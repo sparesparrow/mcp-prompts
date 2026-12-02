@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
   PromptConflictError,
   PromptNotFoundError,
+  PromptStaleError,
   PromptStorageError,
   PromptStore,
   PromptUsageError,
@@ -348,4 +350,66 @@ describe('FileStateBackend', () => {
     expect(backend.writable).toBe(false);
     await expect(backend.put(stored('x'), 'create')).rejects.toThrow(PromptStorageError);
   });
+
+  // Issue #11: two servers sharing a state directory must not overwrite each other's changes.
+  it('replaces only the version a change started from, as a database does', async () => {
+    const shared = path.join(dir, 'cas');
+    const a = new FileStateBackend(shared, { parse });
+    const b = new FileStateBackend(shared, { parse });
+    await a.put(stored('p', 'first'), 'create');
+    await b.put({ ...stored('p', 'by b'), version: 2 }, 'replace', '1');
+    // a still thinks the prompt is at version 1: its change is refused, b's stays.
+    await expect(a.put({ ...stored('p', 'by a'), version: 2 }, 'replace', '1')).rejects.toThrow(PromptStaleError);
+    expect(a.load().prompts.map(prompt => prompt.name)).toEqual(['by b']);
+    // Deleted by another server meanwhile: refused too, and the prompt does not come back.
+    await b.remove('p', false);
+    await expect(a.put({ ...stored('p', 'revived'), version: 3 }, 'replace', '2')).rejects.toThrow(PromptStaleError);
+    expect(a.load().prompts).toEqual([]);
+    // null: the first save of a library prompt, which must not exist yet nor be deleted.
+    await a.put(stored('lib', 'edited'), 'replace', null);
+    await expect(b.put(stored('lib', 'edited too'), 'replace', null)).rejects.toThrow(PromptStaleError);
+    await b.remove('lib2', true);
+    await expect(a.put(stored('lib2'), 'replace', null)).rejects.toThrow(PromptStaleError);
+    // Without an expected version a replace is unconditional, as before.
+    await a.put({ ...stored('lib', 'forced'), version: 9 }, 'replace');
+    expect(b.load().prompts.map(prompt => prompt.name)).toEqual(['forced']);
+  });
+
+  it('waits for a lock another server holds, gives up with a PromptStorageError, and takes over a stale one', async () => {
+    const shared = path.join(dir, 'locked');
+    const backend = new FileStateBackend(shared, { parse, lockTimeoutMs: 150 });
+    const lock = path.join(shared, '.lock');
+    fs.writeFileSync(lock, 'held by someone else');
+    const started = Date.now();
+    await expect(backend.put(stored('w'), 'create')).rejects.toThrow(/busy/);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+    expect(backend.load().prompts).toEqual([]);
+    // A lock left by a server that died long ago is taken over.
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(lock, old, old);
+    await backend.put(stored('w'), 'create');
+    expect(fs.existsSync(lock)).toBe(false);
+    // Released after a failed change too.
+    await expect(backend.put(stored('w'), 'create')).rejects.toThrow(PromptConflictError);
+    expect(fs.existsSync(lock)).toBe(false);
+  });
+
+  it('loses no deletion when several processes record them in one directory at once', async () => {
+    const shared = path.join(dir, 'processes');
+    fs.mkdirSync(shared, { recursive: true });
+    const script = `
+      const { FileStateBackend } = require(${JSON.stringify(path.join(__dirname, 'state-backend.ts'))});
+      const backend = new FileStateBackend(${JSON.stringify(shared)}, { parse: raw => raw });
+      (async () => { for (let i = 0; i < 25; i++) await backend.remove(process.env.WRITER + '-' + i, true); })()
+        .catch(error => { console.error(error); process.exit(1); });
+    `;
+    const tsx = path.join(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    const runs = ['p1', 'p2', 'p3', 'p4'].map(name => new Promise<number | null>(resolve => {
+      const child = spawn(process.execPath, [tsx, '-e', script], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, LOG_LEVEL: 'silent', WRITER: name } });
+      child.on('exit', resolve);
+    }));
+    expect(await Promise.all(runs)).toEqual([0, 0, 0, 0]);
+    const backend = new FileStateBackend(shared, { parse });
+    expect(backend.load().tombstones).toHaveLength(100);
+  }, 60_000);
 });
