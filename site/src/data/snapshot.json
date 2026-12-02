@@ -1,6 +1,182 @@
 {
- "version": "4.4.0",
+ "version": "4.5.0",
  "prompts": [
+  {
+   "id": "agents-md",
+   "name": "AGENTS.md for a repository",
+   "description": "Renders a short, command-first AGENTS.md (commands, layout, conventions, hard safety rules, how to use mcp-prompts and checkpoints). Pair with claude-md-shim; render with `mcp-prompts render agents-md --vars repo.json`.",
+   "isTemplate": true,
+   "tags": [
+    "agents-md",
+    "claude-md",
+    "documentation",
+    "agent-workflow",
+    "onboarding"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "repo_name",
+    "purpose",
+    "setup_cmd",
+    "build_cmd",
+    "test_cmd",
+    "lint_cmd",
+    "single_test_cmd",
+    "layout",
+    "style",
+    "forbidden",
+    "tags",
+    "profile",
+    "nested"
+   ],
+   "group": "agent-workflow",
+   "content": "# AGENTS.md: {{repo_name}}\n\n{{purpose}}\n\n## Commands (run before every pull request)\n- Setup: `{{setup_cmd}}`\n- Build: `{{build_cmd}}`\n- Test: `{{test_cmd}}`{{#if single_test_cmd}} (one test: `{{single_test_cmd}}`){{/if}}\n- Lint and format: `{{lint_cmd}}`\n{{#if layout}}\n\n## Layout\n{{#each layout}}\n- {{this}}\n{{/each}}\n{{/if}}\n\n## Conventions\n{{#if style}}\n- {{style}}\n{{/if}}\n- Commits follow Conventional Commits. Open work lives in GitHub issues, not in TODO files.\n- A pull request body has: Claim, Proof, Not proven.\n\n## Safety (hard rules)\n{{#each forbidden}}\n- {{this}}\n{{else}}\n- Never put s…"
+  },
+  {
+   "id": "checkpoint-review",
+   "name": "Checkpoint review",
+   "description": "Look back and plan ahead: achieved, state, next steps, alternative directions, helpful skills and MCP servers, cost, deployability and monetization, prompt upkeep and Claude Code features. Set trigger to pre-compact (context nearly full), pull-request, handoff or milestone; depth and output follow the moment.",
+   "isTemplate": true,
+   "tags": [
+    "checkpoint",
+    "retrospective",
+    "planning",
+    "handoff",
+    "pull-request",
+    "compaction",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "trigger",
+    "project",
+    "handoff_file"
+   ],
+   "group": "agent-workflow",
+   "content": "# Checkpoint review{{#if project}}: {{project}}{{/if}}\n\n{{#if trigger == \"pre-compact\"}}\nMoment: the context window is nearly full and the conversation is about to be compacted. Keep this short and about state. Do not read new documents or run long searches now: that fills the context faster. What you write here is what the next context starts from.\n{{else if trigger == \"pull-request\"}}\nMoment: you are about to open or update a pull request. The review ends up in the pull request body, so keep it factual and checkable.\n{{else if trigger == \"handoff\"}}\nMoment: the work goes to another agent, a …"
+  },
+  {
+   "id": "claude-md-shim",
+   "name": "CLAUDE.md that imports AGENTS.md",
+   "description": "A CLAUDE.md of one import line (@AGENTS.md) plus the few Claude Code-only notes, so AGENTS.md stays the single source of agent instructions.",
+   "isTemplate": true,
+   "tags": [
+    "agents-md",
+    "claude-md",
+    "documentation",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "profile",
+    "extras"
+   ],
+   "group": "agent-workflow",
+   "content": "@AGENTS.md\n\n## Claude Code only\n- Plugin: mcp-prompts{{#if profile}} (profile `{{profile}}`){{/if}}. Its hooks keep a checkpoint in compaction summaries; `/mcp-prompts:checkpoint` runs one by hand.\n{{#if extras}}\n{{#each extras}}\n- {{this}}\n{{/each}}\n{{/if}}\n"
+  },
+  {
+   "id": "code-review-checklist",
+   "name": "Code review checklist",
+   "description": "A focused review of a change: correctness, tests, security and maintainability, with severity, file:line, failing scenario and fix per finding.",
+   "isTemplate": true,
+   "tags": [
+    "review",
+    "code",
+    "checklist",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "summary",
+    "language"
+   ],
+   "group": "agent-workflow",
+   "content": "Review this change{{#if language}} in {{language}}{{/if}}.\n\nWhat it is meant to do:\n{{summary}}\n\nGo through these in order and report only what you find:\n1. Correctness: does it do what the summary says? Off-by-one errors, unhandled errors, empty or missing input.\n2. Tests: is each new behaviour covered? Name behaviour that is not.\n3. Security: input validation, secrets in code, injection, unsafe defaults.\n4. Maintainability: naming, duplication, anything that will be hard to change.\n\nFor each finding give severity (blocker, major, minor), file and line, the failing scenario (input or state, w…"
+  },
+  {
+   "id": "commit-message",
+   "name": "Commit message",
+   "description": "Writes a Conventional Commits message (subject of 72 characters or fewer, wrapped body) from a summary of the staged change.",
+   "isTemplate": true,
+   "tags": [
+    "git",
+    "commit",
+    "writing",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "summary",
+    "type"
+   ],
+   "group": "agent-workflow",
+   "content": "Write a git commit message for this change.\n\nWhat changed and why:\n{{summary}}\n\nFormat:\n- First line: type(scope): imperative summary, 72 characters or fewer. Type: {{#if type}}{{type}}{{else}}the closest of feat, fix, refactor, docs, test, ci, chore{{/if}}.\n- A blank line, then short paragraphs on what changed and why, wrapped at 72 characters.\n- No tool, assistant or model names in the subject or body; trailers such as Co-Authored-By are added separately.\n\nReturn only the commit message, in one code block.\n"
+  },
+  {
+   "id": "learning-cycle-report",
+   "name": "Learning cycle log",
+   "description": "The log of one self-improvement cycle (trigger, the seven phases, findings, changes, validation, lessons about the loop, open questions, next focus) for the project learning-cycles/ record.",
+   "isTemplate": true,
+   "tags": [
+    "learning-loop",
+    "retrospective",
+    "report",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "cycle_id",
+    "trigger",
+    "scope",
+    "evidence"
+   ],
+   "group": "agent-workflow",
+   "content": "# Learning cycle log: {{cycle_id}}\n\nWrite the log of this improvement cycle in the shape below, from evidence only (commands run, outputs seen, commits, pull requests). Mark anything not checked as such.\n\n**Trigger:** {{trigger}}\n**Scope:** {{scope}}\n{{#if evidence}}\n**Evidence to use:** {{evidence}}\n{{/if}}\n\n## Phases\nA table with one row per phase: Collection, Aggregation, Analysis, Synthesis, Planning, Implementation, Validation. For each: done, partial or skipped, and a one-line note. Say where a phase deviated from plan.\n\n## Findings\nNumbered, grouped by area. Each: what was wrong, how it…"
+  },
+  {
+   "id": "pr-description",
+   "name": "Pull request description",
+   "description": "Drafts a pull request body as Claim, Proof, Not proven (and Next), from a title, a summary and what was run.",
+   "isTemplate": true,
+   "tags": [
+    "git",
+    "pull-request",
+    "writing",
+    "agent-workflow"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "title",
+    "summary",
+    "testing",
+    "next"
+   ],
+   "group": "agent-workflow",
+   "content": "Write the body of a pull request.\n\nTitle: {{title}}\n\nWhat changed and why:\n{{summary}}\n\nHow it was checked:\n{{testing}}\n\nUse these sections, in this order:\n## Claim\nWhat the change does, in a short paragraph and a bullet list of the main edits.\n## Proof\nWhat was run and what it showed: commands, test counts, CI. Only what was actually run.\n## Not proven\nWhat was not run or not checked, and known risks. Say \"nothing\" only if that is true.\n{{#if next}}\n## Next\n{{next}}\n{{/if}}\n\nKeep it factual and short. Refer to issues as #number, and use \"Closes #n\" only for issues this change completes.\n"
+  },
+  {
+   "id": "repo-consolidation",
+   "name": "Repository consolidation and release",
+   "description": "Audit a repository (pull requests, issues, unmerged branches, health), plan finishing, merging, salvaging or closing each line of work, fix bugs by class, verify, merge and prepare the next release, with the decisions that must go to a human.",
+   "isTemplate": true,
+   "tags": [
+    "release",
+    "maintenance",
+    "git",
+    "pull-request",
+    "agent-workflow",
+    "audit"
+   ],
+   "category": "agent-workflow",
+   "variables": [
+    "repo",
+    "release",
+    "constraints",
+    "autonomy"
+   ],
+   "group": "agent-workflow",
+   "content": "# Consolidate {{repo}}{{#if release}} for release {{release}}{{/if}}\n\nBring every open line of work in this repository to an end: finished and merged, or closed with a reason. {{#if autonomy == \"plan-only\"}}Stop after the plan and wait for approval.{{else}}Execute the plan yourself; stop only for the decisions listed under \"Ask first\".{{/if}}\n{{#if constraints}}\n\nConstraints: {{constraints}}\n{{/if}}\n\n## 1. Audit (read-only)\n- Baseline: install, type-check, lint, test, build on the default branch. Record the numbers (tests passed and skipped, warnings).\n- Open pull requests: state, CI, review t…"
+  },
   {
    "id": "android-app-agent-calibrate",
    "name": "Android App Agent: Calibration Session",
@@ -656,7 +832,8 @@
     "cycle_number",
     "performance_metrics",
     "agent_status",
-    "knowledge_base_state"
+    "knowledge_base_state",
+    "improvement_targets"
    ],
    "group": "learned",
    "content": "You are the AI Self-Improvement Orchestrator, a master controller that coordinates multiple specialized AI agents to create a continuous learning and improvement loop for firmware compliance testing.\n    {\n      \"name\": \"cycle_number\",\n      \"description\": \"Incremental cycle ID for tracking improvement iterations\",\n      \"type\": \"string\",\n      \"required\": true\n    },\n    {\n      \"name\": \"performance_metrics\",\n      \"description\": \"Current system performance data (success rates, coverage, efficiency)\",\n      \"type\": \"string\",\n      \"required\": false\n    },\n    {\n      \"name\": \"improvement_targ…"
@@ -2144,14 +2321,30 @@
  "profiles": [
   {
    "name": "software-dev",
-   "description": "Analysing and reviewing a software project: an orchestrator per project type and the architecture, security and test analysts.",
+   "description": "Analysing and reviewing a software project: an orchestrator per project type, the architecture, security and test analysts, checkpoint reviews, pull request text and a code review checklist. Add agent-workflow (software-dev,agent-workflow) for the whole agent workflow.",
    "selection": {
     "prompts": [
      "main-agents",
      "subagents",
      "software-design-life-story-analogy"
     ],
-    "templates": [],
+    "templates": [
+     "checkpoint-review",
+     "pr-description",
+     "code-review-checklist"
+    ],
+    "exclude": []
+   }
+  },
+  {
+   "name": "agent-workflow",
+   "description": "Workflow for coding agents, to combine with any other profile (embedded-iot,agent-workflow): checkpoint reviews before compaction, pull requests and handoffs, slice and review briefs, the local merge gate and retros, AGENTS.md and CLAUDE.md, pull request and commit text, code review, repository consolidation and learning-cycle logs.",
+   "selection": {
+    "prompts": [],
+    "templates": [
+     "agent-workflow",
+     "sdlc"
+    ],
     "exclude": []
    }
   },
@@ -2168,7 +2361,8 @@
     "templates": [
      "claudepy-workflows",
      "embedded",
-     "mia-dev"
+     "mia-dev",
+     "checkpoint-review"
     ],
     "exclude": []
    }
@@ -2240,6 +2434,23 @@
    }
   },
   {
+   "name": "android-phone",
+   "description": "Full phone stack in one profile: every android-automation prompt and template (the router, app agents, Termux, PRoot, scenarios, the event bus) plus all seven Tasker templates and the tasker-scene-xml prompt. Use this when the voice pipeline or a phone agent needs both the android-automation and the tasker-automation selections without passing two profile names. Pairs with --profile android-phone in mcp-prompts-http or the MCP_PROMPTS_PROFILE env var in the voice pipeline. For panel (Claude Code on the phone) add claude-panel: --profile android-phone,claude-panel.",
+   "selection": {
+    "prompts": [
+     "android-automation",
+     "tasker-scene-xml"
+    ],
+    "templates": [
+     "android-automation",
+     "android-proot-phone-ops",
+     "phone-voice-assistant",
+     "tasker"
+    ],
+    "exclude": []
+   }
+  },
+  {
    "name": "learning-loop",
    "description": "The self-improvement loop: the seven cognitive-layer instructions and the analyzer that turns results into learnings.",
    "selection": {
@@ -2247,7 +2458,9 @@
      "cognitive"
     ],
     "templates": [
-     "learning-loop-analyzer"
+     "learning-loop-analyzer",
+     "checkpoint-review",
+     "learning-cycle-report"
     ],
     "exclude": []
    }
