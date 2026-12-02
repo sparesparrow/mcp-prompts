@@ -148,7 +148,7 @@ or save changes. For those, install locally ([Quick Start](#quick-start)) or run
 
 ## Claude Code plugin
 
-The plugin starts the server for you, asks for your settings once, and adds three skills that do the tool calls:
+The plugin starts the server for you, asks for your settings once, adds four skills that do the tool calls, and hooks that keep a checkpoint across compaction:
 
 ```
 /plugin install mcp-prompts --marketplace sparesparrow/mcp-prompts
@@ -170,9 +170,24 @@ Claude Code then asks for these settings; change them later in `/config`:
 The skills:
 
 - `/mcp-prompts:find-prompt` searches by your default tags, a search text and your language.
-- `/mcp-prompts:use-prompt <id>` asks for each template variable, fills the template and checks that no `{{` is left.
+- `/mcp-prompts:use-prompt <id>` asks for each template variable, fills the template and checks that nothing is
+  left unfilled.
 - `/mcp-prompts:save-prompt` writes a prompt as a JSON file into your folder. Unlike the `add_prompt` tool, which
   keeps it in memory only, the file outlasts a restart. Reconnect the server in `/mcp` to load it.
+- `/mcp-prompts:checkpoint [pre-compact|pull-request|handoff|milestone]` runs the `checkpoint-review` template:
+  what was achieved, the state, what is next, other directions, helpful skills and MCP servers, cost,
+  deployability, and prompt upkeep. Claude also picks it by itself before a pull request or a handoff.
+
+The hooks (`plugin/hooks/`), when the conversation is compacted:
+
+- **PreCompact** adds the `checkpoint-review` instructions for the `pre-compact` moment to the compaction
+  instructions, so the summary ends with a `## Checkpoint` section: state, exact names and the next action.
+  No tool call and no network: the text ships with the plugin (generated from the library by
+  `pnpm run sync:plugin`).
+- **SessionStart** (after compaction) reminds Claude to resume from that section, and to run the review again
+  before a pull request or a handoff.
+
+Set `MCP_PROMPTS_CHECKPOINT_HOOKS=off` in your environment to turn both hooks off.
 
 The plugin runs the server with `npx`, pinned to the plugin's version. For that one command it uses its own npm
 settings file (`plugin/npmrc/`) instead of your `~/.npmrc`, so a registry mirror or proxy set there is not used.
