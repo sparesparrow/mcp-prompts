@@ -10,6 +10,10 @@ Run them against the whole bundled library: `mcp-prompts` with no profile and no
 (its router menu, gates, templates and tool reference). Run them against
 `mcp-prompts --profile liberty-citations`.
 
+[`agent-workflow.xml`](agent-workflow.xml) holds ten for the `agent-workflow` profile (the
+checkpoint review and its triggers, the AGENTS.md, commit, pull request and learning-cycle templates,
+and the template blocks they use). Run them against `mcp-prompts --profile agent-workflow`.
+
 The answers depend on the library's contents. After changing prompts, re-derive them:
 
 ```bash

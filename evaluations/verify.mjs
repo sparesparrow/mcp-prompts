@@ -3,7 +3,7 @@
 // server (pnpm run build first) and fails when one no longer holds, e.g. after the library changed.
 //   node evaluations/verify.mjs
 // mcp-prompts.xml runs against the whole bundled library; liberty-citations.xml against
-// --profile liberty-citations.
+// --profile liberty-citations; agent-workflow.xml against --profile agent-workflow.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -114,8 +114,39 @@ async function libertyCitations() {
   return derived;
 }
 
+async function agentWorkflow() {
+  const { client, call, list, get } = await connect(['--profile', 'agent-workflow']);
+  const templates = await Promise.all((await list({ isTemplate: true })).map(p => get(p.id)));
+  const byTrigger = templates.filter(p => (p.metadata?.triggers ?? []).includes('handoff'));
+  const checkpoint = byTrigger[0];
+  const agentsMd = templates.find(p => p.tags.includes('agents-md') && p.id !== 'claude-md-shim');
+  const required = Object.fromEntries(agentsMd.variables.filter(v => typeof v === 'string' || v.required !== false)
+    .map(v => [typeof v === 'string' ? v : v.name, 'x']));
+  const commit = templates.find(p => p.tags.includes('commit'));
+  const cycle = templates.find(p => p.tags.includes('learning-loop') && p.tags.includes('report'));
+  const pr = templates.find(p => p.tags.includes('pull-request') && p.tags.includes('writing'));
+  const apply = (id, values) => call('apply_template', { id, variables: values });
+  const milestone = (await apply(checkpoint.id, { trigger: 'milestone' })).text;
+  const commitText = (await apply(commit.id, { summary: 'x' })).text;
+
+  const derived = [
+    byTrigger.map(p => p.id).join(','),
+    checkpoint.metadata.triggers.join(','),
+    String((await apply(checkpoint.id, { trigger: 'handoff' })).missing.length),
+    String(milestone.split('\n').filter(line => /https:\/\/www\.anthropic\.com\/engineering\//.test(line)).length),
+    await mostVariables(get, templates),
+    String((await apply(agentsMd.id, required)).missing.length),
+    String((await list({ category: 'sdlc', isTemplate: true })).length),
+    /the closest of ([a-z, ]+?)\./.exec(commitText)[1].split(',').map(s => s.trim()).join(','),
+    String(/For each phase|one row per phase: ([^.]+)\./.exec(cycle.content)[1].split(',').length),
+    /\{\{#if (\w+)\}\}\n## Next/.exec(pr.content)[1],
+  ];
+  await client.close();
+  return derived;
+}
+
 let failed = 0;
-for (const [file, derive] of [['mcp-prompts.xml', library], ['liberty-citations.xml', libertyCitations]]) {
+for (const [file, derive] of [['mcp-prompts.xml', library], ['liberty-citations.xml', libertyCitations], ['agent-workflow.xml', agentWorkflow]]) {
   const expected = [...readFileSync(join(here, file), 'utf8').matchAll(/<answer>([^<]*)<\/answer>/g)].map(m => m[1]);
   const derived = await derive();
   console.log(file);

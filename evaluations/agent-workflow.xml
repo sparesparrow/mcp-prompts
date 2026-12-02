@@ -1,0 +1,48 @@
+<!--
+  Evaluation questions for the agent-workflow profile: can a model with nothing but this server's
+  tools answer them? All are read-only (list_categories, list_prompts, get_prompt, apply_template)
+  and independent of each other. Run them against `mcp-prompts --profile agent-workflow`. Each
+  answer was checked through a real MCP client by evaluations/verify.mjs.
+-->
+<evaluation>
+  <qa_pair>
+    <question>One template served by this install asks, in its metadata, to be used without being asked before a handoff to another agent. What is its id?</question>
+    <answer>checkpoint-review</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The checkpoint review template names the moments it is meant for. List them as a comma-separated list, in the order the template declares them.</question>
+    <answer>pre-compact,pull-request,handoff,milestone</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Fill the checkpoint review template for a handoff, giving a value for the moment and nothing else. How many placeholders does the server report as not filled? Answer with a number only.</question>
+    <answer>0</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Fill the checkpoint review template for a milestone. How many Anthropic engineering posts (links under anthropic.com/engineering) does it list as sources? Answer with a number only.</question>
+    <answer>9</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which template served by this install declares the most variables? Answer with the prompt id only.</question>
+    <answer>agents-md</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Fill the AGENTS.md template giving values only for the variables it marks as required. How many placeholders does the server report as not filled? Answer with a number only.</question>
+    <answer>0</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many of the templates this install serves belong to the category sdlc? Answer with a number only.</question>
+    <answer>4</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Fill the commit message template with only a summary of the change. Which commit types does the filled text offer to choose from? Answer as a comma-separated list in the order given.</question>
+    <answer>feat,fix,refactor,docs,test,ci,chore</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The learning-cycle log template asks for a table with one row per phase. How many phases does it name? Answer with a number only.</question>
+    <answer>7</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The pull request description template has a section that is included only when follow-ups are given. Which variable holds them? Answer with the variable name only.</question>
+    <answer>next</answer>
+  </qa_pair>
+</evaluation>
