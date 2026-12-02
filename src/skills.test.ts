@@ -217,3 +217,14 @@ describe('mcp-prompts export', () => {
     expect(err).toContain('not written by mcp-prompts');
   });
 });
+
+describe('exporting a template with blocks', () => {
+  it('explains the blocks in the parameters section, and only for templates that have them', async () => {
+    const { promptToSkill } = await import('./skills');
+    const base = { name: 'T', description: 'd', isTemplate: true, tags: [], createdAt: 't', updatedAt: 't', version: 1 };
+    const withBlocks = promptToSkill({ ...base, id: 'with-blocks', content: '{{#if a}}x{{else}}y{{/if}}', variables: ['a'] }).text;
+    expect(withBlocks).toContain('keep only the branch that applies');
+    const plain = promptToSkill({ ...base, id: 'plain', content: 'Hi {{a}}', variables: ['a'] }).text;
+    expect(plain).not.toContain('keep only the branch');
+  });
+});

@@ -70,6 +70,14 @@ function parametersSection(prompt: StoredPrompt): string {
     'a value from the task, and ask the user for any value you cannot work out.',
     '',
   ];
+  // A skill is followed by reading it, not rendered, so the blocks are explained instead.
+  if (/\{\{\s*(?:#(?:if|unless|each)\b|else\b|>)/.test(prompt.content)) {
+    lines.splice(lines.length - 1, 0,
+      'The text also has blocks: of `{{#if name}} … {{else}} … {{/if}}` keep only the branch that applies',
+      '(`{{#unless}}` is the reverse), repeat `{{#each list}} … {{/each}}` once per item (`{{this}}` is the item),',
+      'and read `{{> id}}` as the skill or prompt of that id.',
+    );
+  }
   const variables = (prompt.variables ?? []) as unknown[];
   if (variables.length === 0) lines.push('- (none listed; look for `{{...}}` in the text)');
   for (const variable of variables) {

@@ -11,17 +11,18 @@ only those prompts; the rest do not exist for it.
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project | 13 |
-| `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 11 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `agent-workflow` | The coding agent's workflow, to add to another profile | 12 |
+| `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop | 8 |
+| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits, direct edits | 8 |
 | `android-phone` | The phone as one install: the whole `android-automation` and `tasker-automation` sets in one profile (add `claude-panel` for the panel) | 25 |
 | `claude-panel` | The Claude Panel: a dictated task routed to local Claude Code, answered or opened as a draft PR | 4 |
 | `liberty-citations` | Czech libertarian writing with verified quotes: citations, Stoky, the Facebook forum, Urza's videos, the toolkit | 15 |
-| (none) | Everything | 97 |
+| (none) | Everything | 105 |
 
 No call returns a whole library, with or without a profile: `list_prompts` gives 20 summaries a page
 (at most 50, descriptions cut to 110 characters), and `list_categories` shows what each part holds.
@@ -103,16 +104,24 @@ the install command or config for any client and any selection against the hoste
 
 ## What each profile serves
 
-**`software-dev`** (13 plain prompts). An orchestrator for each project type that
+**`software-dev`** (13 plain, 3 templates). An orchestrator for each project type that
 `scripts/orchestrate-project.sh` detects (Android app, C++ backend, DevOps infrastructure, embedded
 IoT, generic, multi-platform IoT, Python backend, web backend, web frontend), the three analyst
-subagents (architecture, security, tests) and `software-design-life-story-analogy`. No templates
-and nothing about vehicles, voice or home automation.
+subagents (architecture, security, tests), `software-design-life-story-analogy`, and from the
+agent workflow `checkpoint-review`, `pr-description` and `code-review-checklist`. Nothing about
+vehicles, voice or home automation. Add `agent-workflow` for the rest of the workflow.
 
-**`embedded-iot`** (6 plain, 5 templates). The orchestrators for embedded IoT, multi-platform IoT
+**`agent-workflow`** (12 templates). The `agent-workflow` group: `checkpoint-review` (look back and
+plan ahead before compaction, a pull request or a handoff; the server tells the model to use it
+unprompted at those moments), `agents-md` and `claude-md-shim`, `repo-consolidation`,
+`learning-cycle-report`, `pr-description`, `commit-message`, `code-review-checklist`; and the `sdlc`
+group: slice brief, review brief, local merge gate and retro. Meant to be combined:
+`--profile embedded-iot,agent-workflow`.
+
+**`embedded-iot`** (6 plain, 6 templates). The orchestrators for embedded IoT, multi-platform IoT
 and Android apps, the three analyst subagents, the two claudepy workflows (Android build-test cycle,
-ESP32-Android bridge), `mia-gpio-config`, and the MIA repository's pull-request workflow
-(`mia-pr-merge-gate`, `mia-subagent-pr-brief`).
+ESP32-Android bridge), `mia-gpio-config`, the MIA repository's pull-request workflow
+(`mia-pr-merge-gate`, `mia-subagent-pr-brief`) and `checkpoint-review`.
 
 **`mia-vehicle`** (8 templates). The seven `mia-car` templates (climate, diagnostics, emergency,
 maintenance, navigation, voice command, voice response) and `mia-gpio-config`. This is what the
@@ -123,8 +132,9 @@ voice-command learning, pattern and knowledge synthesis, failure analysis, conte
 implicit-reference resolution, light feedback, design principles, and `phone-voice-assistant`), the three OpenClaw templates
 (agent router, cron failure recovery, weekly health summary) and the home command interpreter.
 
-**`learning-loop`** (7 plain, 1 template). The seven cognitive-layer instructions (perception,
-episodes, semantic, procedures, meta, transfer, evaluation) and `learning-loop-analyzer`.
+**`learning-loop`** (7 plain, 3 templates). The seven cognitive-layer instructions (perception,
+episodes, semantic, procedures, meta, transfer, evaluation), `learning-loop-analyzer`,
+`checkpoint-review` and `learning-cycle-report`.
 
 **`android-automation`** (1 plain, 15 templates). The `android-automation` group: the router
 (`android-automation-router`), the scenarios (Deep Research into a notebook with an audio

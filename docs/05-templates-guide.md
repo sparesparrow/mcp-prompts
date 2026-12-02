@@ -1,93 +1,109 @@
-# Templates Guide
+# Templates
 
-Templates are reusable prompt patterns with variables, enabling dynamic content generation for LLM workflows. In MCP-Prompts, templates are first-class resources, accessible via API, CLI, and workflows.
-
-> **MCP-Prompts** uses hexagonal architecture: template logic is part of the core domain, with adapters for storage and transport. See [Overview](00-overview.md) and [API Reference](04-api-reference.md) for details.
-
-## Variable Syntax
-
-You can use variables in your prompt templates using double curly braces:
-
-```text
-Hello, {{name}}! Today is {{date}}.
-```
-
-## Extracting Variables Programmatically
-
-The server can extract variables from prompt content and require them at runtime. Example:
+A template is a prompt with `"isTemplate": true` whose content has placeholders. `apply_template`
+(MCP tool), `prompts/get` (MCP prompt, with `--expose prompts`), `POST /v1/prompts/:id/apply` (HTTP)
+and `mcp-prompts render` (command line) fill it in, all with the same engine (`src/template.ts`).
 
 ```json
 {
-  "name": "Greeting Template",
+  "id": "greeting",
+  "name": "Greeting",
   "content": "Hello, {{name}}! Today is {{date}}.",
   "isTemplate": true,
-  "variables": ["name", "date"]
+  "variables": ["name", { "name": "date", "description": "ISO date", "required": false }]
 }
 ```
 
-## Applying a Template
+`variables` lists every name the content reads; the library tests fail when one is missing.
 
-Suppose you have a template as above. To apply it:
+## Placeholders
 
-```json
-{
-  "templateId": "greeting-template",
-  "variables": { "name": "Alice", "date": "2024-06-19" }
-}
-```
+| Syntax | Result |
+|---|---|
+| `{{name}}`, `{{ name }}` | The value. Objects and lists are written as JSON. |
+| `{{name^}}` | The value with its first letter upper-cased (`assemble{{variant^}}` → `assembleDebug`). |
 
-Result:
+A placeholder with no value stays in the text as written and is named in `missing`; a value the
+template does not use is named in `unused` (often a misspelt name). The text is filled in one pass,
+so a value that itself contains `{{other}}` is inserted as written.
 
-```
-Hello, Alice! Today is 2024-06-19.
-```
-
-## Advanced: Multi-Step Workflow Example
-
-You can chain prompts by referencing outputs as variables in subsequent steps. Example:
-
-1. **Step 1: Generate summary**
-   ```json
-   {
-     "id": "summarize",
-     "content": "Summarize the following text: {{input}}",
-     "isTemplate": true,
-     "variables": ["input"]
-   }
-   ```
-2. **Step 2: Generate questions**
-   ```json
-   {
-     "id": "questions",
-     "content": "Based on this summary: {{summary}}, generate 3 questions.",
-     "isTemplate": true,
-     "variables": ["summary"]
-   }
-   ```
-
-**Workflow:**
-
-- Apply `summarize` with your input text.
-- Take the output, use as `summary` variable for `questions`.
-
-## Embedding Resources via MCP URIs
-
-You can reference external resources in your prompt content:
+## Blocks
 
 ```text
-Use the following context: [resource](mcp://resource-id)
+{{#if trigger == "pre-compact"}}
+Keep it short.
+{{else if trigger == "handoff"}}
+Write for a reader who has none of this conversation.
+{{else}}
+Go deep.
+{{/if}}
+
+{{#unless quiet}}Say why.{{/unless}}
+
+{{#each steps}}
+{{@number}}. {{this}}
+{{else}}
+No steps given.
+{{/each}}
+
+{{> footer-prompt-id}}
 ```
 
-## Exporting to Multiple Formats
+- **`{{#if name}}`** takes the branch when the value is present and not false: missing, empty,
+  `false`, `0`, an empty list and the strings `"false"`, `"0"`, `"no"` and `"off"` are false (MCP prompt
+  arguments are always strings). **`{{#if name == "value"}}`** and **`!=`** compare the value as text,
+  trimmed and ignoring case; the value may be quoted with `"` or `'`, or bare. Chain with
+  **`{{else if …}}`**, end with one **`{{else}}`**.
+- **`{{#unless name}}`** is the reverse of `#if`, with an optional `{{else}}`.
+- **`{{#each list}}`** repeats its body per item. The list is a JSON array, or a string holding a JSON
+  array or one item per line. Inside: `{{this}}`, `{{this.field}}` (or `{{field}}`) for object items,
+  `{{@index}}` (from 0), `{{@number}}` (from 1), `{{@first}}`, `{{@last}}`; other names are the
+  template's variables. `{{else}}` is used for an empty list.
+- **`{{> id}}`** inserts another prompt served by the same install, filled with the same values.
 
-Prompts and templates can be exported as:
+A variable that only a condition reads may be left out and is never reported as missing. A list that
+`#each` needs and that is not given is missing, unless the block has an `{{else}}`.
 
-- MDC (Cursor Rules)
-- PGAI (Postgres/JSON)
-- Plain text
+A line that holds nothing but a block tag is removed together with the tag, so blocks can sit on
+lines of their own without leaving blank lines. Tags that do not form a valid block (an `{{/if}}`
+without its `{{#if}}`, a block never closed, a second plain `{{else}}`), partials that name no served
+prompt and partials that include themselves are left in the text as written and reported in
+`warnings`. Blocks nest up to 64 deep; the filled text is at most 4 MB and `#each` takes at most
+10,000 items.
 
-See the CLI or API for export commands.
+Jinja (`{% if %}`, `{{ value | filter }}`) is not supported, and no prompt in the library uses it.
 
----
+## Templates that ask to be used at certain moments
 
-> For more advanced workflow and chaining, see the [examples/](../examples/) directory and integration guides.
+A prompt can say when an agent should reach for it without being asked:
+
+```json
+"metadata": {
+  "triggers": ["pre-compact", "pull-request", "handoff", "milestone"],
+  "triggerArgument": "trigger"
+}
+```
+
+The server's MCP instructions (which clients put in the model's context) then name the prompt, the
+moments and the variable to set to the moment's name. Known moments are `pre-compact`,
+`pull-request`, `handoff`, `milestone`, `session-start` and `stuck`; other words are passed on as
+written. At most five such prompts are named, so keep `triggers` for prompts that matter at those
+moments. `checkpoint-review` is the bundled example.
+
+## Rendering outside an MCP client
+
+```bash
+mcp-prompts render checkpoint-review --var trigger=handoff --var project=mia
+mcp-prompts render agents-md --vars repo.json > AGENTS.md     # lists work in a JSON file
+mcp-prompts render agents-md --vars repo.json --json          # text, missing, unused, warnings
+```
+
+The text goes to stdout unchanged. Anything missing, unused or left as text is reported on stderr
+and makes the exit code 1. The install options (`--profile`, `--prompts-dir`, …) apply, so a profile
+limits what can be rendered and which partials resolve.
+
+## Checking a template
+
+`templateVariables(content)` in `src/template.ts` returns `{ variables, partials, errors }` without
+rendering. The library tests use it to require that every variable is declared, every partial exists
+and no block is malformed; run `pnpm test` after adding a template.
