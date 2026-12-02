@@ -1,0 +1,48 @@
+{
+  "id": "pr-description",
+  "name": "Pull request description",
+  "description": "Drafts a pull request body as Claim, Proof, Not proven (and Next), from a title, a summary and what was run.",
+  "content": "Write the body of a pull request.\n\nTitle: {{title}}\n\nWhat changed and why:\n{{summary}}\n\nHow it was checked:\n{{testing}}\n\nUse these sections, in this order:\n## Claim\nWhat the change does, in a short paragraph and a bullet list of the main edits.\n## Proof\nWhat was run and what it showed: commands, test counts, CI. Only what was actually run.\n## Not proven\nWhat was not run or not checked, and known risks. Say \"nothing\" only if that is true.\n{{#if next}}\n## Next\n{{next}}\n{{/if}}\n\nKeep it factual and short. Refer to issues as #number, and use \"Closes #n\" only for issues this change completes.\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "title",
+      "description": "Pull request title",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "summary",
+      "description": "What the change does and why",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "testing",
+      "description": "What was run and what passed",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "next",
+      "description": "Follow-ups, e.g. from checkpoint-review",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "git",
+    "pull-request",
+    "writing",
+    "agent-workflow"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "claude/sparrow-ai-tech-docs-45bjmk (PR #115, closed), sections changed to the Claim/Proof/Not proven convention"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

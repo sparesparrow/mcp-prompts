@@ -1,0 +1,50 @@
+{
+  "id": "repo-consolidation",
+  "name": "Repository consolidation and release",
+  "description": "Audit a repository (pull requests, issues, unmerged branches, health), plan finishing, merging, salvaging or closing each line of work, fix bugs by class, verify, merge and prepare the next release, with the decisions that must go to a human.",
+  "content": "# Consolidate {{repo}}{{#if release}} for release {{release}}{{/if}}\n\nBring every open line of work in this repository to an end: finished and merged, or closed with a reason. {{#if autonomy == \"plan-only\"}}Stop after the plan and wait for approval.{{else}}Execute the plan yourself; stop only for the decisions listed under \"Ask first\".{{/if}}\n{{#if constraints}}\n\nConstraints: {{constraints}}\n{{/if}}\n\n## 1. Audit (read-only)\n- Baseline: install, type-check, lint, test, build on the default branch. Record the numbers (tests passed and skipped, warnings).\n- Open pull requests: state, CI, review threads, conflicts with each other.\n- Open issues: which are already done in code (close them with a pointer), which fit this release, which need a human or hardware.\n- Every branch: commits ahead and behind, and the pull requests it had. A squash-merged branch still shows commits ahead; compare file contents with the default branch before calling it unmerged.\n- Branches that hold data that should not be public (people's names, client material, secrets): do not touch; report them.\n\n## 2. Plan\nClassify every item as finish, merge, salvage (take the useful part), close or archive. Order by risk. Name the next release and what it contains. Show the plan before changing anything.\n\n## 3. Execute\n- One branch for the release; one commit per logical change, each with tests that fail before the change and pass after.\n- When a tool or review finds a bug, search for the same class of bug elsewhere; fix the class, not just the line.\n- Keep docs in step with code: tool lists, limits, defaults, counts.\n- Before deleting a branch with unmerged commits, keep it reachable (an `archive/<branch>` tag).\n\n## 4. Verify\nType-check, lint, the full test suite, a clean build, and a smoke test through a real client. Run them as an unprivileged user where it matters. Then CI on the pull request: never report a check as passed that you did not see pass.\n\n## 5. Merge and report\n- Merge when CI is green. Leave tags, publishing and anything else public and irreversible to the owner unless they asked for it.\n- Apply `checkpoint-review` with trigger `pull-request` for the pull request body, and record the run with `learning-cycle-report`.\n\n## Ask first\nDeleting data or history that cannot be restored, publishing a release, force-pushing, changing licenses or security settings, and anything the owner reserved.\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "repo",
+      "description": "owner/name of the repository",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "release",
+      "description": "The next version, if known",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "constraints",
+      "description": "Anything to leave alone or respect",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "autonomy",
+      "description": "execute (default) or plan-only",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "release",
+    "maintenance",
+    "git",
+    "pull-request",
+    "agent-workflow",
+    "audit"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "Recurring request across mcp-prompts sessions (2026-11-10, 2026-11-27, 2026-12-03) and their learning-cycle lessons"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

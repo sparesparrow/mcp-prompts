@@ -1,0 +1,36 @@
+{
+  "id": "claude-md-shim",
+  "name": "CLAUDE.md that imports AGENTS.md",
+  "description": "A CLAUDE.md of one import line (@AGENTS.md) plus the few Claude Code-only notes, so AGENTS.md stays the single source of agent instructions.",
+  "content": "@AGENTS.md\n\n## Claude Code only\n- Plugin: mcp-prompts{{#if profile}} (profile `{{profile}}`){{/if}}. Its hooks keep a checkpoint in compaction summaries; `/mcp-prompts:checkpoint` runs one by hand.\n{{#if extras}}\n{{#each extras}}\n- {{this}}\n{{/each}}\n{{/if}}\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "profile",
+      "description": "mcp-prompts profile",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "extras",
+      "description": "List of Claude Code-only notes (hooks, permissions)",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "agents-md",
+    "claude-md",
+    "documentation",
+    "agent-workflow"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "mcp-prompts research of 2026-11-27, section 5.2"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

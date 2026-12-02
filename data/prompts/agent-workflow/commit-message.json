@@ -1,0 +1,36 @@
+{
+  "id": "commit-message",
+  "name": "Commit message",
+  "description": "Writes a Conventional Commits message (subject of 72 characters or fewer, wrapped body) from a summary of the staged change.",
+  "content": "Write a git commit message for this change.\n\nWhat changed and why:\n{{summary}}\n\nFormat:\n- First line: type(scope): imperative summary, 72 characters or fewer. Type: {{#if type}}{{type}}{{else}}the closest of feat, fix, refactor, docs, test, ci, chore{{/if}}.\n- A blank line, then short paragraphs on what changed and why, wrapped at 72 characters.\n- No tool, assistant or model names in the subject or body; trailers such as Co-Authored-By are added separately.\n\nReturn only the commit message, in one code block.\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "summary",
+      "description": "What changed and why",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "type",
+      "description": "Conventional commit type, e.g. fix",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "git",
+    "commit",
+    "writing",
+    "agent-workflow"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "claude/sparrow-ai-tech-docs-45bjmk (PR #115, closed)"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

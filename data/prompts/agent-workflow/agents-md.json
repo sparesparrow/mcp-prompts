@@ -1,0 +1,103 @@
+{
+  "id": "agents-md",
+  "name": "AGENTS.md for a repository",
+  "description": "Renders a short, command-first AGENTS.md (commands, layout, conventions, hard safety rules, how to use mcp-prompts and checkpoints). Pair with claude-md-shim; render with `mcp-prompts render agents-md --vars repo.json`.",
+  "content": "# AGENTS.md: {{repo_name}}\n\n{{purpose}}\n\n## Commands (run before every pull request)\n- Setup: `{{setup_cmd}}`\n- Build: `{{build_cmd}}`\n- Test: `{{test_cmd}}`{{#if single_test_cmd}} (one test: `{{single_test_cmd}}`){{/if}}\n- Lint and format: `{{lint_cmd}}`\n{{#if layout}}\n\n## Layout\n{{#each layout}}\n- {{this}}\n{{/each}}\n{{/if}}\n\n## Conventions\n{{#if style}}\n- {{style}}\n{{/if}}\n- Commits follow Conventional Commits. Open work lives in GitHub issues, not in TODO files.\n- A pull request body has: Claim, Proof, Not proven.\n\n## Safety (hard rules)\n{{#each forbidden}}\n- {{this}}\n{{else}}\n- Never put secrets, tokens or personal data in files, command arguments or logs.\n{{/each}}\n\n## Knowledge: mcp-prompts (query before executing)\n- Before non-trivial work: `list_categories`, then `list_prompts`{{#if tags}} with tags {{tags}}{{/if}}{{#if profile}} (profile `{{profile}}`){{/if}}; `get_prompt` and `apply_template` the one that fits.\n- Checkpoints: before compacting, before opening a pull request and before handing off, apply `checkpoint-review` with `trigger` set to `pre-compact`, `pull-request` or `handoff`.\n- After a non-obvious fix that worked, save it as a prompt and propose it by pull request.\n{{#if nested}}\n\n## Nested instructions\n{{#each nested}}\n- {{this}}\n{{/each}}\n{{/if}}\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "repo_name",
+      "description": "Repository name",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "purpose",
+      "description": "One line: what the repository is for",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "setup_cmd",
+      "description": "Install or setup command",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "build_cmd",
+      "description": "Build command",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "test_cmd",
+      "description": "Test command",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "lint_cmd",
+      "description": "Lint and format command",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "single_test_cmd",
+      "description": "How to run one test",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "layout",
+      "description": "List of \"dir: purpose\" lines (5-10)",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "style",
+      "description": "Language and style rules in one line",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "forbidden",
+      "description": "List of hard safety rules (things an agent must never do)",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "tags",
+      "description": "Default mcp-prompts tags for this repository",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "profile",
+      "description": "mcp-prompts profile this repository uses",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "nested",
+      "description": "List of nested AGENTS.md files and what they cover",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "agents-md",
+    "claude-md",
+    "documentation",
+    "agent-workflow",
+    "onboarding"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "mcp-prompts research of 2026-11-27, section 5 (AGENTS.md)"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

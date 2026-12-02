@@ -1,0 +1,48 @@
+{
+  "id": "learning-cycle-report",
+  "name": "Learning cycle log",
+  "description": "The log of one self-improvement cycle (trigger, the seven phases, findings, changes, validation, lessons about the loop, open questions, next focus) for the project learning-cycles/ record.",
+  "content": "# Learning cycle log: {{cycle_id}}\n\nWrite the log of this improvement cycle in the shape below, from evidence only (commands run, outputs seen, commits, pull requests). Mark anything not checked as such.\n\n**Trigger:** {{trigger}}\n**Scope:** {{scope}}\n{{#if evidence}}\n**Evidence to use:** {{evidence}}\n{{/if}}\n\n## Phases\nA table with one row per phase: Collection, Aggregation, Analysis, Synthesis, Planning, Implementation, Validation. For each: done, partial or skipped, and a one-line note. Say where a phase deviated from plan.\n\n## Findings\nNumbered, grouped by area. Each: what was wrong, how it was reproduced, and its risk (critical, high, medium, low).\n\n## Changes\nA table: commit or pull request, what it changed, which findings it addresses. Low-risk changes applied directly; medium and higher only with approval (say whose).\n\n## Validation\nWhat was run, where, and the result: tests (passed, failed, skipped), lint, type-check, build, smoke tests, CI checks. Name what was not validated.\n\n## What this cycle says about the loop\nOne to three lessons about the process itself, each one a change to make next time.\n\n## Open questions\nDecisions that need a human, with the options.\n\n## Next focus\nThe three to five items the next cycle should start from.\n",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "cycle_id",
+      "description": "e.g. cycle-2026-12-03-manual-01",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "trigger",
+      "description": "manual, time, metric or event, and why",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "scope",
+      "description": "What the cycle covered",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "name": "evidence",
+      "description": "Where the evidence is (pull request, CI run, files)",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "tags": [
+    "learning-loop",
+    "retrospective",
+    "report",
+    "agent-workflow"
+  ],
+  "metadata": {
+    "language": "en",
+    "origin": "Output contract of the MCP-PROMPTS project learning cycles (learning-cycles/ logs, 2026-11)"
+  },
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-03T00:00:00.000Z",
+  "version": "1.0.0",
+  "status": "stable",
+  "category": "agent-workflow"
+}

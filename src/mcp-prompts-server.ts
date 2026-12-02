@@ -122,17 +122,12 @@ function triggerLines(hints: TriggerHint[], expose: Capability[]): string[] {
       const said = TRIGGER_MOMENTS[moment];
       return said ? `${said} (${moment})` : moment;
     }).join('; ');
+    const setArgument = hint.argument ? ` with ${hint.argument} set to the word in brackets` : '';
     let how: string;
-    if (expose.includes('tools')) {
-      how = hint.isTemplate
-        ? `apply_template with id ${hint.id}${hint.argument ? ` and ${hint.argument} set to the moment in brackets` : ''}`
-        : `get_prompt with id ${hint.id}`;
-    } else if (expose.includes('prompts')) {
-      how = `the MCP prompt ${hint.id}${hint.argument ? ` with ${hint.argument} set to the moment in brackets` : ''}`;
-    } else {
-      how = `${RESOURCE_SCHEME}${hint.id}`;
-    }
-    lines.push(`- ${moments}: ${how}, then follow the text.`);
+    if (expose.includes('tools')) how = hint.isTemplate ? `apply_template ${hint.id}${setArgument}` : `get_prompt ${hint.id}`;
+    else if (expose.includes('prompts')) how = `the MCP prompt ${hint.id}${setArgument}`;
+    else how = `${RESOURCE_SCHEME}${hint.id}`;
+    lines.push(`- ${how}, then follow its text: ${moments}.`);
   }
   return lines;
 }
