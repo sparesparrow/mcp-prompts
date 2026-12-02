@@ -80,12 +80,14 @@ client.
 |---|---|
 | everything | `https://mcp-prompts.vercel.app/mcp` |
 | `software-dev` | `https://mcp-prompts.vercel.app/mcp?profile=software-dev` |
+| `agent-workflow` | `https://mcp-prompts.vercel.app/mcp?profile=agent-workflow` |
 | `embedded-iot` | `https://mcp-prompts.vercel.app/mcp?profile=embedded-iot` |
 | `mia-vehicle` | `https://mcp-prompts.vercel.app/mcp?profile=mia-vehicle` |
 | `voice-home` | `https://mcp-prompts.vercel.app/mcp?profile=voice-home` |
 | `android-automation` | `https://mcp-prompts.vercel.app/mcp?profile=android-automation` |
 | `claude-panel` | `https://mcp-prompts.vercel.app/mcp?profile=claude-panel` |
 | `tasker-automation` | `https://mcp-prompts.vercel.app/mcp?profile=tasker-automation` |
+| `android-phone` | `https://mcp-prompts.vercel.app/mcp?profile=android-phone` |
 | `learning-loop` | `https://mcp-prompts.vercel.app/mcp?profile=learning-loop` |
 | `liberty-citations` | `https://mcp-prompts.vercel.app/mcp?profile=liberty-citations` |
 
@@ -259,13 +261,15 @@ much smaller:
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project | 13 |
-| `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 11 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `agent-workflow` | The coding agent's workflow: checkpoints, slice and review briefs, merge gate, retros, AGENTS.md, PR and commit text, consolidation, learning-cycle logs | 12 |
+| `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop | 8 |
+| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits and direct edits | 8 |
+| `android-phone` | The phone as one install: `android-automation` and `tasker-automation` together | 25 |
 | `claude-panel` | The Claude Panel: a dictated task routed to local Claude Code, answered or opened as a draft PR | 4 |
 | `liberty-citations` | Czech libertarian writing with verified quotes: citations, Stoky, the Facebook forum, Urza's videos, the toolkit | 15 |
 

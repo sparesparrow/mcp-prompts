@@ -2,10 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Checkpoints
+
+Before compacting (or when the context is nearly full), before opening or updating a pull request and
+before handing work to another agent or session, apply the mcp-prompts template `checkpoint-review`
+with `trigger` set to `pre-compact`, `pull-request` or `handoff` (`mcp-prompts render checkpoint-review
+--var trigger=… ` from a shell, or `/mcp-prompts:checkpoint` with the plugin). After a milestone use
+`trigger=milestone`.
+
 ## Package Information
 
 **Name:** @sparesparrow/mcp-prompts
-**Version:** see `package.json` (4.0.x)
+**Version:** see `package.json` (4.5.x)
 **Description:** MCP (Model Context Protocol) server that stores, searches and serves prompts and prompt templates, over stdio and HTTP, with profiles that limit an install to the prompts one kind of work needs
 
 ## Build & Development Commands
@@ -30,6 +38,7 @@ pnpm run dev:http            # HTTP server from source
 pnpm start                   # node dist/mcp-server-standalone.js
 pnpm start:http              # node dist/index.js
 pnpm run orchestrate         # scripts/orchestrate-project.sh
+pnpm run sync:plugin         # regenerate plugin/hooks/*.md from the library (a test checks they match)
 ```
 
 CI (`.github/workflows/test-matrix.yml`) runs lint, type-check, tests and build on Node 20 and 22.
@@ -52,7 +61,10 @@ src/
 ├── mcp-prompts-server.ts     # builds the MCP server: tools, MCP prompts, resources, instructions
 ├── http-server.ts            # node:http JSON API and MCP Streamable HTTP at /mcp
 ├── http-security.ts          # Host, Origin and bearer-token checks
-├── prompt-store.ts           # loading, selections, profiles, templates, the state directory
+├── prompt-store.ts           # loading, selections, profiles, the state directory
+├── template.ts               # the template language: {{name}}, #if/#unless/#each, {{> id}}
+├── state-backend.ts          # where changes are saved: a state directory (locked) or Postgres
+├── plugin-hooks.ts           # texts of the Claude Code plugin's hooks, generated from the library
 ├── server-options.ts         # options from flags, environment, config file and URL query
 ├── install-commands.ts       # text of the profiles, catalog and config commands
 ├── skills.ts                 # prompts as Agent Skills (SKILL.md) and back: export command, --dir import
@@ -78,7 +90,8 @@ and `cdk/`.
 ### MCP over stdio (`mcp-prompts`)
 - Entry point: `src/mcp-server-standalone.ts`; what MCP clients start
 - `mcp-prompts start` is accepted for configurations written for 3.x
-- Commands: `mcp-prompts profiles`, `mcp-prompts catalog`, `mcp-prompts config`, `mcp-prompts export --skills <dir>` (each takes the options below)
+- Commands: `mcp-prompts profiles`, `mcp-prompts catalog`, `mcp-prompts config`, `mcp-prompts export --skills <dir>`,
+  `mcp-prompts render <id> [--var name=value] [--vars file.json]` (each takes the options below)
 - `src/skills.ts` maps prompts to Agent Skills (`SKILL.md`) and back; `loadTree` in `prompt-store.ts`
   reads a directory holding `SKILL.md` as one prompt. See `docs/11-agent-skills.md`
 
@@ -113,21 +126,24 @@ and annotations. A failure is returned as a tool error that says what to do next
 
 ### Available MCP Tools
 
-These seven are all the tools. Examples further down this file that call `create_prompt`, or pass
+These eight are all the tools. Examples further down this file that call `create_prompt`, or pass
 template values to `get_prompt`, predate them: use `add_prompt` and `apply_template`.
 
+- **`list_categories`** - The categories served, with the number of prompts and templates in each
+
 - **`list_prompts`** - Summaries of the prompts this install serves
-  - Parameters: `tags[]` (any match), `category`, `isTemplate`, `search` (name, description, content), `limit` (1-100, default 50), `offset`
-  - Returns: `total`, `has_more`, `next_offset` and the page of summaries
+  - Parameters: `tags[]` (any match), `category`, `isTemplate`, `search` (name, description, content), `limit` (1-50, default 20), `offset`
+  - Returns: `total`, `has_more`, `next_offset` and the page of summaries (descriptions cut to 110 characters)
 
 - **`get_prompt`** - One prompt as JSON, including a template's `variables`
   - Parameters: `id`
 
-- **`apply_template`** - Fill a template's `{{variables}}`
+- **`apply_template`** - Fill a template's placeholders and blocks (see Template System)
   - Parameters: `id`, `variables` (object)
-  - Returns: `text`, plus `missing` (placeholders left unfilled) and `unused` (values not used)
+  - Returns: `text`, plus `missing` (placeholders left unfilled), `unused` (values not used) and, when
+    there are any, `warnings` (block tags or partials left as text)
 
-- **`get_stats`** - Counts, tags, categories, and `storage` (`file` or `memory`)
+- **`get_stats`** - Counts, tags, categories, and `storage` (`memory`, `file` or `postgres`)
 
 - **`add_prompt`** - Add a prompt or template
   - Parameters: `name`, `content`, optional `id`, `description`, `isTemplate`, `variables`, `tags`, `category`, `metadata`
@@ -189,9 +205,12 @@ One store (`src/prompt-store.ts`) serves both servers.
 - **Changes** (`add_prompt`, `update_prompt`, `delete_prompt`): in memory by default, lost at
   restart. With `--state-dir` / `MCP_PROMPTS_STATE_DIR` each change is saved as a JSON file there
   (atomic writes; deleted library ids are remembered in `.deleted.json`) and loaded at the next
-  start. Several servers may share one state directory: each re-reads it when it changes.
-- There is no database backend. The file and memory repositories in `src/adapters` belong to the
-  older hexagonal server and are not used by the binaries.
+  start. Several servers may share one state directory: each re-reads it when it changes, and a
+  change is made under the directory's `.lock`, checking that the prompt is still the version it
+  started from (as the Postgres backend does).
+- **Postgres**: `MCP_PROMPTS_STORAGE=postgres` with `DATABASE_URL` and `MCP_PROMPTS_OWNER` saves
+  changes to a database instead (`src/storage`, `migrations/`). The file and memory repositories in
+  `src/adapters` belong to the older hexagonal server and are not used by the binaries.
 
 ## Cognitive Development Platform
 
@@ -492,16 +511,27 @@ name go to the server:
 variants are in `archive/`.
 
 ### Profiles
-`deploy/README.md` describes the seven profiles (`software-dev`, `embedded-iot`, `mia-vehicle`,
-`voice-home`, `learning-loop`, `android-automation`, `tasker-automation`) and how to install
-one; `deploy/smoke-test.mjs` checks an install through a real MCP client.
+`deploy/README.md` describes the profiles of `data/prompts/profiles.json` (`software-dev`,
+`agent-workflow`, `embedded-iot`, `mia-vehicle`, `voice-home`, `android-automation`, `claude-panel`,
+`tasker-automation`, `android-phone`, `learning-loop`, `liberty-citations`) and how to install one;
+`deploy/smoke-test.mjs` checks an install through a real MCP client. A profile serves at most 20
+prompts (`android-phone` 30): combine profiles rather than growing one.
+
+### Claude Code plugin
+`plugin/` (marketplace in `.claude-plugin/`): the server via `npx`, pinned in `plugin/.mcp.json` to a
+published version; skills `find-prompt`, `use-prompt`, `save-prompt`, `checkpoint`; hooks
+(`plugin/hooks/`) that add the `checkpoint-review` text to compaction instructions (PreCompact) and a
+reminder after compaction (SessionStart, matcher `compact`). Bump the pin only after the version is
+published.
 
 ## Template System
 
-Templates use `{{variableName}}` syntax for variable substitution:
-- Variables defined in Prompt entity
-- Type validation via Zod schemas
-- Applied via `apply_template` tool
+`src/template.ts`, documented in `docs/05-templates-guide.md`: `{{name}}` and `{{name^}}`; blocks
+`{{#if name}}` / `{{#if name == "v"}}` with `{{else if …}}` and `{{else}}`, `{{#unless}}`, `{{#each list}}`
+(`this`, `this.field`, `@index`, `@number`, `@first`, `@last`) and `{{> id}}` partials. Every variable a
+template reads must be in its `variables`; malformed blocks and Jinja fail the library tests.
+`metadata.triggers` (`pre-compact`, `pull-request`, `handoff`, `milestone`, …) makes the server's
+instructions tell the model to use a prompt unprompted at those moments.
 
 ## Security Considerations
 
@@ -526,7 +556,7 @@ Templates use `{{variableName}}` syntax for variable substitution:
 ### Current Implementation Status ✅
 
 **Fully Operational Components:**
-- ✅ MCP server with 7 core tools (list, get, create, update, delete, apply, stats)
+- ✅ MCP server with 8 tools (list categories, list, get, apply, stats, add, update, delete)
 - ✅ 85+ specialized prompts across 7 cognitive layers
 - ✅ Claude Skills integration with 5 domain-specific skills
 - ✅ File-based storage backend with JSON prompt format
