@@ -73,6 +73,20 @@ export interface StateBackend {
 
 const TOMBSTONES_FILE = '.deleted.json';
 
+/**
+ * Held while a change is decided and written, so that servers sharing a directory change it one at
+ * a time: the check of the expected version and the write are then one step, and two servers
+ * recording deletions cannot drop each other's (issue #11). It starts with a dot, so it is never
+ * read as a prompt.
+ */
+const LOCK_FILE = '.lock';
+/** How long a change waits for another server's lock before it gives up. */
+const LOCK_TIMEOUT_MS = 2_000;
+/** A lock this old was left by a server that stopped in the middle of a change; it is taken over. */
+const STALE_LOCK_MS = 10_000;
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 /** A temporary file this old was left by a write that never finished, not by one in progress. */
 const STALE_TMP_MS = 60_000;
 
@@ -123,6 +137,8 @@ function byName(a: fs.Dirent, b: fs.Dirent): number {
 export interface FileStateBackendOptions {
   /** Only read the directory; changes are refused. */
   readOnly?: boolean;
+  /** How long a change waits for another server's lock (default two seconds). */
+  lockTimeoutMs?: number;
   /** Checks one parsed file; logs why and returns undefined when it is not a usable prompt. */
   parse: (raw: unknown, source: string, quiet: boolean) => StoredPrompt | undefined;
 }
@@ -142,11 +158,13 @@ export class FileStateBackend implements StateBackend {
   /** Files already reported as unusable; the directory is read many times, so each is reported once. */
   private readonly reported = new Set<string>();
   private readonly parse: FileStateBackendOptions['parse'];
+  private readonly lockTimeoutMs: number;
 
   /** Throws PromptStorageError when a directory that should be writable is not. */
   constructor(readonly dir: string, options: FileStateBackendOptions) {
     this.writable = !options.readOnly;
     this.parse = options.parse;
+    this.lockTimeoutMs = options.lockTimeoutMs ?? LOCK_TIMEOUT_MS;
     if (!this.writable) return;
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -201,19 +219,20 @@ export class FileStateBackend implements StateBackend {
     return this.lastRevision;
   }
 
-  // The expected version is not checked: a directory has no way to compare and replace in one
-  // step. The store applies the changes it makes one after the other, and reads the directory
-  // again whenever it changed, so a stale replace is rare here.
-  async put(prompt: StoredPrompt, mode: 'create' | 'replace', _expected?: string | null): Promise<void> {
-    this.saving(`prompt ${prompt.id}`, () => {
+  // Under the directory's lock, so the expected version is compared with what is on disk and the
+  // write follows before any other server can change the prompt.
+  async put(prompt: StoredPrompt, mode: 'create' | 'replace', expectedVersion?: string | null): Promise<void> {
+    await this.saving(`prompt ${prompt.id}`, () => {
+      const file = this.stateFile(prompt.id);
       const data = `${JSON.stringify(prompt, null, 2)}\n`;
       if (mode === 'replace') {
-        writeFileAtomic(this.stateFile(prompt.id), data);
+        if (expectedVersion !== undefined && !this.holdsVersion(prompt.id, file, expectedVersion)) throw staleChangeError(prompt.id);
+        writeFileAtomic(file, data);
         return;
       }
       try {
-        // Exclusive: another server sharing the directory may have saved this id a moment ago.
-        writeFileAtomic(this.stateFile(prompt.id), data, { exclusive: true });
+        // Exclusive as well: a server that does not take the lock (an older version) may share the directory.
+        writeFileAtomic(file, data, { exclusive: true });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new PromptConflictError(prompt.id);
         throw error;
@@ -223,12 +242,68 @@ export class FileStateBackend implements StateBackend {
   }
 
   async remove(id: string, tombstone: boolean): Promise<void> {
-    this.saving(`the deletion of prompt ${id}`, () => {
-      // A prompt that also exists in the library or a user directory would come back the next
-      // time the directory is read, so its id is recorded as deleted.
+    await this.saving(`the deletion of prompt ${id}`, () => {
+      // A prompt that also exists in the library or a user directory would come back the next time
+      // the directory is read, so its id is recorded as deleted.
       if (tombstone) this.writeTombstones(ids => ids.add(id));
       fs.rmSync(this.stateFile(id), { force: true });
     });
+  }
+
+  /**
+   * Whether the saved prompt is still the one a change started from: the version given, or for null
+   * (a library prompt edited for the first time) no saved prompt and no record of its deletion.
+   */
+  private holdsVersion(id: string, file: string, expected: string | null): boolean {
+    let raw: string;
+    try {
+      raw = fs.readFileSync(file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return expected === null && !this.readTombstones().includes(id);
+    }
+    if (expected === null) return false;
+    try {
+      const saved = JSON.parse(raw) as { version?: unknown };
+      return String(saved.version) === expected;
+    } catch {
+      // Unreadable: it cannot be the version this change started from.
+      return false;
+    }
+  }
+
+  /**
+   * Takes the directory's lock, waiting for another server that holds it. A lock older than
+   * STALE_LOCK_MS is taken over. Two servers that find the same stale lock at the same moment could
+   * both take it; a stale lock needs a server to have stopped in the middle of a change first.
+   */
+  private async lock(what: string): Promise<() => void> {
+    const file = path.join(this.dir, LOCK_FILE);
+    const deadline = Date.now() + this.lockTimeoutMs;
+    for (let wait = 5; ; wait = Math.min(wait * 2, 50)) {
+      try {
+        const fd = fs.openSync(file, 'wx', 0o600);
+        fs.writeSync(fd, `${process.pid}\n`);
+        fs.closeSync(fd);
+        return () => fs.rmSync(file, { force: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+      try {
+        if (Date.now() - fs.statSync(file).mtimeMs > STALE_LOCK_MS) {
+          logger.warn(`Taking over a stale lock in ${this.dir}`);
+          fs.rmSync(file, { force: true });
+          continue;
+        }
+      } catch {
+        // Released between the two calls: try again at once.
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new PromptStorageError(`Could not save ${what}: the state directory is busy (another server holds its lock); nothing was changed, try again`);
+      }
+      await sleep(wait + Math.random() * wait);
+    }
   }
 
   /** Reads one prompt file; logs why (once) and returns undefined when it cannot be served. */
@@ -274,17 +349,21 @@ export class FileStateBackend implements StateBackend {
     writeFileAtomic(path.join(this.dir, TOMBSTONES_FILE), `${JSON.stringify(Array.from(ids).sort(), null, 2)}\n`);
   }
 
-  /** Runs a write, turning a file system failure into a PromptStorageError. */
-  private saving(what: string, write: () => void): void {
+  /** Runs a write under the directory's lock, turning a file system failure into a PromptStorageError. */
+  private async saving(what: string, write: () => void): Promise<void> {
     if (!this.writable) throw new PromptStorageError(`Could not save ${what}: the state directory is read-only; nothing was changed`);
+    let unlock: (() => void) | undefined;
     try {
+      unlock = await this.lock(what);
       write();
     } catch (error) {
-      if (error instanceof PromptConflictError) throw error;
+      if (error instanceof PromptConflictError || error instanceof PromptStorageError) throw error;
       logger.error({ err: error }, `Could not save ${what} to ${this.dir}`);
       // The log has the path and the full error; callers get the error code only.
       const code = (error as NodeJS.ErrnoException)?.code ?? 'write failed';
       throw new PromptStorageError(`Could not save ${what} to the state directory (${code}); nothing was changed`);
+    } finally {
+      unlock?.();
     }
   }
 }
