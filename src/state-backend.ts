@@ -175,7 +175,12 @@ export class FileStateBackend implements StateBackend {
       for (const name of fs.readdirSync(dir)) {
         if (!name.startsWith('.') || !name.endsWith('.tmp')) continue;
         const file = path.join(dir, name);
-        if (now - fs.statSync(file).mtimeMs > STALE_TMP_MS) fs.rmSync(file, { force: true });
+        try {
+          if (now - fs.statSync(file).mtimeMs > STALE_TMP_MS) fs.rmSync(file, { force: true });
+        } catch (error) {
+          // Another server moved it into place (or removed it) after the listing: nothing to clean.
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
       }
     } catch (error) {
       throw new PromptStorageError(
@@ -314,6 +319,11 @@ export class FileStateBackend implements StateBackend {
     try {
       raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (err) {
+      // Deleted by another server after the listing: not a broken file, so nothing to report.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.reported.delete(file);
+        return undefined;
+      }
       if (!quiet) logger.warn({ err }, `Skipped ${file}: it is not readable JSON`);
       return undefined;
     }

@@ -394,6 +394,19 @@ describe('FileStateBackend', () => {
     expect(fs.existsSync(lock)).toBe(false);
   });
 
+  // Another server renames its temporary file into place, or a prompt file is deleted, between the
+  // directory listing and the read. A dangling link is a file that is listed and then is not there.
+  it('opens and reads a directory whose files vanish while it is being read', () => {
+    const shared = path.join(dir, 'vanishing-files');
+    fs.mkdirSync(shared, { recursive: true });
+    fs.symlinkSync(path.join(shared, 'renamed-meanwhile'), path.join(shared, '.one.json.123.abcd.tmp'));
+    fs.symlinkSync(path.join(shared, 'deleted-meanwhile'), path.join(shared, 'gone.json'));
+    const warnings: unknown[] = [];
+    const backend = new FileStateBackend(shared, { parse: (raw, source) => { warnings.push(source); return parse(raw); } });
+    expect(backend.load()).toEqual({ prompts: [], tombstones: [] });
+    expect(warnings).toEqual([]);
+  });
+
   it('loses no deletion when several processes record them in one directory at once', async () => {
     const shared = path.join(dir, 'processes');
     fs.mkdirSync(shared, { recursive: true });
