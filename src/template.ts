@@ -122,7 +122,7 @@ function parsePipeline(expression: string): { name: string; helpers: Array<{ nam
   for (let i = 0; i < expression.length; i++) {
     const char = expression[i];
     if (escaped) { escaped = false; continue; }
-    if (quote === '"' && char === '\\\\') { escaped = true; continue; }
+    if (quote === '"' && char === '\\') { escaped = true; continue; }
     if (quote) { if (char === quote) quote = ''; continue; }
     if (char === '"' || char === "'") { quote = char; continue; }
     if (char === '|') { parts.push(expression.slice(start, i).trim()); start = i + 1; }
@@ -133,7 +133,7 @@ function parsePipeline(expression: string): { name: string; helpers: Array<{ nam
   if (!NAME.test(name)) return undefined;
   const helpers: Array<{ name: string; argument?: string }> = [];
   for (const part of parts) {
-    const match = /^([A-Za-z][A-Za-z0-9]*)(?:\\s+("(?:[^"\\\\]|\\\\.)*"|'[^']*'))?$/.exec(part);
+    const match = /^([A-Za-z][A-Za-z0-9]*)(?:\s+("(?:[^"\\]|\\.)*"|'[^']*'))?$/.exec(part);
     if (!match) return undefined;
     let argument: string | undefined;
     if (match[2]) {

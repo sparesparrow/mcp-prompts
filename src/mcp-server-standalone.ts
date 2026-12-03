@@ -15,6 +15,8 @@ import { exportSkills } from './skills.js';
 // a config file (see server-options.ts).
 
 export { createMcpServer, type McpServerOptions } from './mcp-prompts-server.js';
+export { renderTemplate, createTemplateHelperRegistry, TemplateHelperRegistry } from './template.js';
+export type { TemplateHelper, RenderOptions, RenderedTemplate } from './template.js';
 
 export async function startMcpServer(options: McpServerOptions = {}) {
   const server = await createMcpServer(options);

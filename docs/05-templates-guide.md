@@ -53,7 +53,7 @@ Applications can extend or replace helpers without changing the engine:
 import { createTemplateHelperRegistry, renderTemplate } from '@sparesparrow/mcp-prompts';
 
 const helpers = createTemplateHelperRegistry()
-  .register('slug', value => String(value).toLowerCase().replace(/\\s+/g, '-'));
+  .register('slug', value => String(value).toLowerCase().replace(/\s+/g, '-'));
 
 const rendered = renderTemplate('{{title | slug}}', { title: 'Hello World' }, { helpers });
 ```
