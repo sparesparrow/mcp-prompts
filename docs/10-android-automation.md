@@ -615,7 +615,7 @@ Everything below except the environment row is in the
 
 | Piece | Where |
 |---|---|
-| android-assistant MCP server with 18 tools: `phone_status`, `screen`, `act`, `open`, `notify`, `run_tasker_task`, `mqtt_publish`, `speak`, `listen`, `ask_gemini`, `gemini_reply`, `ask_ai`, `ai_reply`, `notebook_ask`, `notebook_add_source`, `notebook_studio`, `notebook_read`, `phone_command` | [`mcp/server.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/server.py), with drivers in [`gemini.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/gemini.py), [`chatbots.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/chatbots.py) and [`notebook.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/notebook.py) |
+| android-assistant MCP server with 19 tools: `phone_status`, `screen`, `act`, `open`, `notify`, `run_tasker_task`, `mqtt_publish`, `speak`, `listen`, `ask_gemini`, `gemini_reply`, `ask_ai`, `ai_reply`, `notebook_ask`, `notebook_add_source`, `notebook_studio`, `notebook_read`, `phone_command`, `wait_event` | [`mcp/server.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/server.py), with drivers in [`gemini.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/gemini.py), [`chatbots.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/chatbots.py) and [`notebook.py`](https://github.com/sparesparrow/android-assistant/blob/main/mcp/notebook.py) |
 | Agents `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity` and their runner | [`agents/*.md`](https://github.com/sparesparrow/android-assistant/tree/main/agents), [`agents/run-agent.sh`](https://github.com/sparesparrow/android-assistant/blob/main/agents/run-agent.sh) |
 | Notification hook | [`phone/notif-wait.py`](https://github.com/sparesparrow/android-assistant/blob/main/phone/notif-wait.py) |
 | Tasker builders, importer and the direct editor | [`phone/tasker/build-claude-agents.py`](https://github.com/sparesparrow/android-assistant/blob/main/phone/tasker/build-claude-agents.py), [`build-claude-panel.py`](https://github.com/sparesparrow/android-assistant/blob/main/phone/tasker/build-claude-panel.py), [`tasker-import.sh`](https://github.com/sparesparrow/android-assistant/blob/main/phone/tasker/tasker-import.sh) (a library: `source` it, then `tasker_import FILE NAME.prj.xml`), [`tasker-edit.py`](https://github.com/sparesparrow/android-assistant/blob/main/phone/tasker/tasker-edit.py) |
@@ -657,6 +657,10 @@ Known limits today:
 - **Remote access is narrow.** Over the tailnet, only the prompts (read-only) and `phone_status`,
   `screen` and `notify` are served (see [Remote use over Tailscale](#remote-use-over-tailscale)).
   Everything that drives the phone stays local.
+
+**Deferred work (not represented as shipped):**
+- **#140, Tasker-native event publisher.** The event schema, read-only `wait_event` consumer, publisher script, notification bridge and injection tests exist in android-assistant. The native Tasker publisher profile and its battery-cost measurement remain deferred until they can be built and measured on the reference phone. The existing script bridge is the supported path in the meantime.
+- **#143, owner security decisions.** The 2026-12-01 audit and provider-terms findings are recorded in [android-assistant security decisions](https://github.com/sparesparrow/android-assistant/blob/main/docs/security.md). The remaining actions are owner-only: decide whether to accept the consumer-app terms risk, revoke the stale credential identified by the audit, and remove its unused Tasker variable. No credential value is reproduced here. These actions must be completed by the account owner; the agent cannot safely revoke a key or edit the live Tasker store.
 
 Roadmap (the issues under the epic [#136](https://github.com/sparesparrow/mcp-prompts/issues/136)):
 
