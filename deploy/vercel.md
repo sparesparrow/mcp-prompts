@@ -18,6 +18,10 @@ flowchart LR
 ```
 
 - `vercel.json` sends every path to the `mcp-prompts` container service.
+- Only pushes to `main` deploy (`git.deploymentEnabled`: `"**": false`, `"main": true`; a branch
+  matching both rules deploys). Each deployment pushes a container image to the project's
+  registry, which holds at most 50, and a full registry fails every build. Branches get no
+  preview; CI covers them. To try a branch on Vercel, run `vercel deploy` from its checkout.
 - The service uses the root `Dockerfile`, which starts `dist/index.js` on port `3003`.
 - The image runs as an unprivileged user and defaults to read-only mode.
 - Prompt data is bundled with the image. The Vercel instance is intentionally stateless:
