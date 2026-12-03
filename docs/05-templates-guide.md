@@ -22,10 +22,43 @@ and `mcp-prompts render` (command line) fill it in, all with the same engine (`s
 |---|---|
 | `{{name}}`, `{{ name }}` | The value. Objects and lists are written as JSON. |
 | `{{name^}}` | The value with its first letter upper-cased (`assemble{{variant^}}` → `assembleDebug`). |
+| `{{name | toUpperCase}}` | Apply a built-in value helper; helpers can be chained. |
 
 A placeholder with no value stays in the text as written and is named in `missing`; a value the
 template does not use is named in `unused` (often a misspelt name). The text is filled in one pass,
 so a value that itself contains `{{other}}` is inserted as written.
+
+## Value helpers
+
+Use a pipe after a variable to transform its value. Helpers run from left to right, and an optional
+argument is a quoted string:
+
+```text
+{{name | toUpperCase}}
+{{name | toLowerCase}}
+{{payload | jsonStringify}}
+{{date | formatDate}}
+{{items | join ", "}}
+{{name | default "anonymous" | toUpperCase}}
+```
+
+The built-ins are `toUpperCase`, `toLowerCase`, `jsonStringify`, `formatDate` (medium date in
+`en-US` by default; pass a locale such as `"cs-CZ"` to change it), `default` (for missing,
+null or empty-string values) and `join` (arrays, with an optional separator). Unknown helpers are
+left in the template and reported in `warnings`.
+
+Applications can extend or replace helpers without changing the engine:
+
+```ts
+import { createTemplateHelperRegistry, renderTemplate } from '@sparesparrow/mcp-prompts';
+
+const helpers = createTemplateHelperRegistry()
+  .register('slug', value => String(value).toLowerCase().replace(/\s+/g, '-'));
+
+const rendered = renderTemplate('{{title | slug}}', { title: 'Hello World' }, { helpers });
+```
+
+A registry is passed per render, so custom helpers do not leak between callers.
 
 ## Blocks
 
@@ -71,7 +104,8 @@ prompt and partials that include themselves are left in the text as written and 
 `warnings`. Blocks nest up to 64 deep; the filled text is at most 4 MB and `#each` takes at most
 10,000 items.
 
-Jinja (`{% if %}`, `{{ value | filter }}`) is not supported, and no prompt in the library uses it.
+Jinja control-flow tags (`{% if %}`) are not supported. The pipe syntax above is the mcp-prompts
+helper pipeline, not full Jinja compatibility.
 
 ## Templates that ask to be used at certain moments
 

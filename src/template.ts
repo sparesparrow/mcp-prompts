@@ -23,9 +23,47 @@ export interface RenderedTemplate {
   warnings?: string[];
 }
 
+export type TemplateHelper = (value: unknown, argument?: string) => unknown;
+
+/** Extensible registry for template value helpers. Registering an existing name replaces it. */
+export class TemplateHelperRegistry {
+  private readonly helpers = new Map<string, TemplateHelper>();
+
+  register(name: string, helper: TemplateHelper): this {
+    if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) throw new TypeError(`Invalid template helper name: ${name}`);
+    if (typeof helper !== 'function') throw new TypeError(`Template helper ${name} must be a function`);
+    this.helpers.set(name, helper);
+    return this;
+  }
+
+  get(name: string): TemplateHelper | undefined {
+    return this.helpers.get(name);
+  }
+}
+
+/** Built-in helpers, with a fresh registry for callers that want to add or replace helpers. */
+export function createTemplateHelperRegistry(): TemplateHelperRegistry {
+  return new TemplateHelperRegistry()
+    .register('toUpperCase', value => stringify(value).toUpperCase())
+    .register('toLowerCase', value => stringify(value).toLowerCase())
+    .register('jsonStringify', value => JSON.stringify(value) ?? 'null')
+    .register('formatDate', (value, locale = 'en-US') => {
+      const date = value instanceof Date ? value : new Date(String(value));
+      return Number.isNaN(date.getTime())
+        ? stringify(value)
+        : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+    })
+    .register('default', (value, fallback = '') => value === undefined || value === null || value === '' ? fallback : value)
+    .register('join', (value, separator = ', ') => Array.isArray(value) ? value.join(separator) : stringify(value));
+}
+
+const DEFAULT_HELPERS = createTemplateHelperRegistry();
+
 export interface RenderOptions {
   /** The content of another prompt, for {{> id}}; undefined when there is no such prompt. */
   partial?: (id: string) => string | undefined;
+  /** Helpers available to value pipelines. Defaults to the built-in helper registry. */
+  helpers?: TemplateHelperRegistry;
 }
 
 /** The template cannot be rendered within the limits (output size). */
@@ -56,7 +94,7 @@ interface Condition {
 
 type Node =
   | { kind: 'text'; text: string }
-  | { kind: 'var'; raw: string; name: string }
+  | { kind: 'var'; raw: string; name: string; helpers?: Array<{ name: string; argument?: string }> }
   | { kind: 'partial'; raw: string; id: string }
   | { kind: 'if'; branches: Array<{ cond?: Condition; body: Node[] }> }
   | { kind: 'each'; name: string; body: Node[]; otherwise?: Node[] };
@@ -73,6 +111,37 @@ interface Frame {
 interface Parsed {
   nodes: Node[];
   warnings: string[];
+}
+
+/** Split a value expression on pipes, without splitting quoted helper arguments. */
+function parsePipeline(expression: string): { name: string; helpers: Array<{ name: string; argument?: string }> } | undefined {
+  const parts: string[] = [];
+  let quote = '';
+  let escaped = false;
+  let start = 0;
+  for (let i = 0; i < expression.length; i++) {
+    const char = expression[i];
+    if (escaped) { escaped = false; continue; }
+    if (quote === '"' && char === '\\') { escaped = true; continue; }
+    if (quote) { if (char === quote) quote = ''; continue; }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char === '|') { parts.push(expression.slice(start, i).trim()); start = i + 1; }
+  }
+  if (parts.length === 0) return undefined;
+  parts.push(expression.slice(start).trim());
+  const name = parts.shift()!;
+  if (!NAME.test(name)) return undefined;
+  const helpers: Array<{ name: string; argument?: string }> = [];
+  for (const part of parts) {
+    const match = /^([A-Za-z][A-Za-z0-9]*)(?:\s+("(?:[^"\\]|\\.)*"|'[^']*'))?$/.exec(part);
+    if (!match) return undefined;
+    let argument: string | undefined;
+    if (match[2]) {
+      argument = match[2][0] === '"' ? JSON.parse(match[2]) as string : match[2].slice(1, -1);
+    }
+    helpers.push({ name: match[1], ...(argument === undefined ? {} : { argument }) });
+  }
+  return { name, helpers };
 }
 
 function parseCondition(text: string): Condition | undefined {
@@ -141,7 +210,12 @@ function parse(content: string): Parsed {
       if (inner === '') pushText(raw);
       else if (inner.startsWith('>') && PARTIAL_ID.test(inner.slice(1).trim())) {
         body().push({ kind: 'partial', raw, id: inner.slice(1).trim() });
-      } else body().push({ kind: 'var', raw, name: inner });
+      } else {
+        const pipeline = parsePipeline(inner);
+        body().push(pipeline
+          ? { kind: 'var', raw, name: pipeline.name, helpers: pipeline.helpers }
+          : { kind: 'var', raw, name: inner });
+      }
       continue;
     }
 
@@ -288,6 +362,7 @@ interface Context {
   missing: Set<string>;
   warnings: string[];
   partials: string[];
+  helpers: TemplateHelperRegistry;
   length: number;
 }
 
@@ -346,8 +421,26 @@ function renderNodes(nodes: Node[], scope: Scope, ctx: Context, out: string[]): 
         break;
       case 'var': {
         let value = lookup(node.name, scope, ctx);
+        // A leading default helper deliberately handles an absent value; otherwise it stays missing.
+        if (value === ABSENT && node.helpers?.[0]?.name === 'default') value = undefined;
         if (value !== ABSENT) {
-          emit(out, stringify(value), ctx);
+          let failed = false;
+          for (const filter of node.helpers ?? []) {
+            const helper = ctx.helpers.get(filter.name);
+            if (!helper) {
+              ctx.warnings.push(`{{${node.name} | ${filter.name}}}: unknown template helper; left as text`);
+              failed = true;
+              break;
+            }
+            try {
+              value = helper(value, filter.argument);
+            } catch (error) {
+              ctx.warnings.push(`{{${node.name} | ${filter.name}}}: helper failed (${error instanceof Error ? error.message : String(error)}); left as text`);
+              failed = true;
+              break;
+            }
+          }
+          emit(out, failed ? node.raw : stringify(value), ctx);
           break;
         }
         if (node.name.endsWith('^')) {
@@ -418,6 +511,7 @@ export function renderTemplate(content: string, variables: Record<string, unknow
     missing: new Set(),
     warnings: [...parsed.warnings],
     partials: [],
+    helpers: options.helpers ?? DEFAULT_HELPERS,
     length: 0,
   };
   const out: string[] = [];
