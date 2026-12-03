@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderTemplate, TemplateError, templateVariables } from './template';
+import { createTemplateHelperRegistry, renderTemplate, TemplateError, templateVariables } from './template';
 
 describe('template blocks: #if / else if / else / #unless', () => {
   it('renders the branch whose condition holds', () => {
@@ -147,5 +147,35 @@ describe('templateVariables', () => {
     const t = '{{#if trigger == "x"}}{{a}}{{else}}{{b^}}{{/if}}{{#each items}}{{this}} {{this.k}} {{@index}} {{c}}{{/each}}{{> part}}';
     expect(templateVariables(t)).toEqual({ variables: ['trigger', 'a', 'b', 'items', 'c'], partials: ['part'], errors: [] });
     expect(templateVariables('{{#if a}}').errors.length).toBe(1);
+  });
+});
+
+
+describe('template helper pipelines', () => {
+  it('applies built-in helpers in order and supports arguments', () => {
+    expect(renderTemplate('{{name | toUpperCase}}', { name: 'Ada' }).text).toBe('ADA');
+    expect(renderTemplate('{{name | toLowerCase}}', { name: 'ADA' }).text).toBe('ada');
+    expect(renderTemplate('{{value | jsonStringify}}', { value: { a: 1 } }).text).toBe('{"a":1}');
+    expect(renderTemplate('{{items | join "; "}}', { items: ['a', 'b'] }).text).toBe('a; b');
+    expect(renderTemplate('{{name | default "anonymous" | toUpperCase}}', { name: '' }).text).toBe('ANONYMOUS');
+  });
+
+  it('allows callers to register and override helpers', () => {
+    const helpers = createTemplateHelperRegistry().register('surround', (value, wrapper = '!') => `${wrapper}${String(value)}${wrapper}`);
+    expect(renderTemplate('{{value | surround "?"}}', { value: 'x' }, { helpers }).text).toBe('?x?');
+    helpers.register('toUpperCase', value => `[${String(value)}]`);
+    expect(renderTemplate('{{value | toUpperCase}}', { value: 'x' }, { helpers }).text).toBe('[x]');
+  });
+
+  it('preserves unknown helpers as text and reports a warning', () => {
+    const rendered = renderTemplate('{{value | notRegistered}}', { value: 'x' });
+    expect(rendered.text).toBe('{{value | notRegistered}}');
+    expect(rendered.warnings?.[0]).toMatch(/unknown template helper/);
+  });
+
+  it('keeps missing variables visible and does not execute later helpers', () => {
+    const rendered = renderTemplate('{{missing | toUpperCase}}', {});
+    expect(rendered.text).toBe('{{missing | toUpperCase}}');
+    expect(rendered.missing).toEqual(['missing']);
   });
 });
