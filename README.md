@@ -266,7 +266,7 @@ much smaller:
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
+| `learning-loop` | The self-improvement loop, with checkpoints, learning-cycle logs and the project retro | 11 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits and direct edits | 8 |
 | `android-phone` | The phone as one install: `android-automation` and `tasker-automation` together | 25 |

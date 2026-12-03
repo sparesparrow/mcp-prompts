@@ -16,7 +16,7 @@ only those prompts; the rest do not exist for it.
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
+| `learning-loop` | The self-improvement loop, with checkpoints, learning-cycle logs and the project retro | 11 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits, direct edits | 8 |
 | `android-phone` | The phone as one install: the whole `android-automation` and `tasker-automation` sets in one profile (add `claude-panel` for the panel) | 25 |
@@ -132,9 +132,10 @@ voice-command learning, pattern and knowledge synthesis, failure analysis, conte
 implicit-reference resolution, light feedback, design principles, and `phone-voice-assistant`), the three OpenClaw templates
 (agent router, cron failure recovery, weekly health summary) and the home command interpreter.
 
-**`learning-loop`** (7 plain, 3 templates). The seven cognitive-layer instructions (perception,
-episodes, semantic, procedures, meta, transfer, evaluation), `learning-loop-analyzer`,
-`checkpoint-review` and `learning-cycle-report`.
+**`learning-loop`** (7 plain, 4 templates). The seven cognitive-layer instructions (perception,
+episodes, semantic, procedures, meta, transfer, evaluation), `learning-loop-analyzer` (written for
+embedded-firmware test results), `checkpoint-review`, `learning-cycle-report` and `sdlc-retro`,
+the retro for any project: agents run it after a merged pull request or a live app eval.
 
 **`android-automation`** (1 plain, 15 templates). The `android-automation` group: the router
 (`android-automation-router`), the scenarios (Deep Research into a notebook with an audio
@@ -173,7 +174,7 @@ parody dabing subtitles, and run the toolkit. Read-only knowledge: install it wi
 **In no profile** (served only without one): `gamepad-dynamic-remapper` (desktop control, none of
 these kinds of work), `analysis-assistant` (a demonstration prompt) and
 `ai-self-improvement-orchestrator` (its placeholders are Jinja expressions that `apply_template`
-cannot fill, so it always comes back incomplete) and the four `sdlc` templates.
+cannot fill, so it always comes back incomplete).
 
 ## Combine and narrow
 

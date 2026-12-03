@@ -739,6 +739,11 @@ describe('bundled profiles', () => {
     expect(car).toEqual(expect.arrayContaining(group));
     expect(car.filter(id => id.startsWith('orchestration_'))).toEqual([]);
   });
+
+  it('serve the retro to the learning loop and to the agent workflow', () => {
+    expect(served('learning-loop').map(p => p.id)).toContain('sdlc-retro');
+    expect(served('agent-workflow').map(p => p.id)).toContain('sdlc-retro');
+  });
 });
 
 describe('PromptStore categories', () => {
