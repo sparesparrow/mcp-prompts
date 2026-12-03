@@ -261,12 +261,12 @@ much smaller:
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 20 |
 | `agent-workflow` | The coding agent's workflow: checkpoints, slice and review briefs, merge gate, retros, AGENTS.md, PR and commit text, consolidation, learning-cycle logs | 12 |
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
+| `learning-loop` | The self-improvement loop, with checkpoints, learning-cycle logs and the project retro | 11 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits and direct edits | 8 |
 | `android-phone` | The phone as one install: `android-automation` and `tasker-automation` together | 25 |

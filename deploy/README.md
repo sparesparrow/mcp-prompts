@@ -11,12 +11,12 @@ only those prompts; the rest do not exist for it.
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 20 |
 | `agent-workflow` | The coding agent's workflow, to add to another profile | 12 |
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
 | `voice-home` | Voice commands and home automation | 14 |
-| `learning-loop` | The self-improvement loop, with checkpoints and learning-cycle logs | 10 |
+| `learning-loop` | The self-improvement loop, with checkpoints, learning-cycle logs and the project retro | 11 |
 | `android-automation` | Natural-language control of an Android phone: app agents, Termux, PRoot, the agent browser, the event bus, scenarios | 17 |
 | `tasker-automation` | Building and maintaining Tasker: architecture, profiles, scenes, tasks, audits, direct edits | 8 |
 | `android-phone` | The phone as one install: the whole `android-automation` and `tasker-automation` sets in one profile (add `claude-panel` for the panel) | 25 |
@@ -104,11 +104,12 @@ the install command or config for any client and any selection against the hoste
 
 ## What each profile serves
 
-**`software-dev`** (13 plain, 3 templates). An orchestrator for each project type that
+**`software-dev`** (13 plain, 7 templates). An orchestrator for each project type that
 `scripts/orchestrate-project.sh` detects (Android app, C++ backend, DevOps infrastructure, embedded
 IoT, generic, multi-platform IoT, Python backend, web backend, web frontend), the three analyst
 subagents (architecture, security, tests), `software-design-life-story-analogy`, and from the
-agent workflow `checkpoint-review`, `pr-description` and `code-review-checklist`. Nothing about
+agent workflow `checkpoint-review`, `pr-description` and `code-review-checklist`, and the `sdlc`
+group (slice brief, review brief, local merge gate, retro). Nothing about
 vehicles, voice or home automation. Add `agent-workflow` for the rest of the workflow.
 
 **`agent-workflow`** (12 templates). The `agent-workflow` group: `checkpoint-review` (look back and
@@ -132,9 +133,10 @@ voice-command learning, pattern and knowledge synthesis, failure analysis, conte
 implicit-reference resolution, light feedback, design principles, and `phone-voice-assistant`), the three OpenClaw templates
 (agent router, cron failure recovery, weekly health summary) and the home command interpreter.
 
-**`learning-loop`** (7 plain, 3 templates). The seven cognitive-layer instructions (perception,
-episodes, semantic, procedures, meta, transfer, evaluation), `learning-loop-analyzer`,
-`checkpoint-review` and `learning-cycle-report`.
+**`learning-loop`** (7 plain, 4 templates). The seven cognitive-layer instructions (perception,
+episodes, semantic, procedures, meta, transfer, evaluation), `learning-loop-analyzer` (written for
+embedded-firmware test results), `checkpoint-review`, `learning-cycle-report` and `sdlc-retro`,
+the retro for any project: agents run it after a merged pull request or a live app eval.
 
 **`android-automation`** (1 plain, 15 templates). The `android-automation` group: the router
 (`android-automation-router`), the scenarios (Deep Research into a notebook with an audio
@@ -173,12 +175,12 @@ parody dabing subtitles, and run the toolkit. Read-only knowledge: install it wi
 **In no profile** (served only without one): `gamepad-dynamic-remapper` (desktop control, none of
 these kinds of work), `analysis-assistant` (a demonstration prompt) and
 `ai-self-improvement-orchestrator` (its placeholders are Jinja expressions that `apply_template`
-cannot fill, so it always comes back incomplete) and the four `sdlc` templates.
+cannot fill, so it always comes back incomplete).
 
 ## Combine and narrow
 
 - **Several profiles** serve the prompts of any of them: `--profile software-dev,embedded-iot`
-  serves 18 prompts (the analysts and three orchestrators are in both).
+  serves 25 prompts (the analysts and three orchestrators are in both).
 - **The other options narrow a profile**, they never widen it: `--profile voice-home --exclude openclaw`
   drops the three templates of the `openclaw` group; `--profile embedded-iot --templates claudepy-workflows` keeps the
   profile's plain prompts and only those two templates.

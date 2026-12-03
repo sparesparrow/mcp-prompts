@@ -2,9 +2,9 @@
   "$comment": "Profiles: ready-made selections of this library, each for one kind of work. An install that names one (--profile <name>, MCP_PROMPTS_PROFILE, or ?profile=<name> in an HTTP URL) serves only these prompts, so list_prompts returns a fraction of the library. Entries are groups (directories), prompt ids or tag:<tag>, as for --prompts and --templates; 'prompts' lists plain prompts and 'templates' lists templates. Run 'mcp-prompts profiles' to see what each serves and which prompts are in none.",
   "profiles": {
     "software-dev": {
-      "description": "Analysing and reviewing a software project: an orchestrator per project type, the architecture, security and test analysts, checkpoint reviews, pull request text and a code review checklist. Add agent-workflow (software-dev,agent-workflow) for the whole agent workflow.",
+      "description": "Analysing and reviewing a software project: an orchestrator per project type, the architecture, security and test analysts, checkpoint reviews, pull request text, a code review checklist and the sdlc templates (slice brief, review brief, local merge gate, retro). Add agent-workflow (software-dev,agent-workflow) for the whole agent workflow.",
       "prompts": ["main-agents", "subagents", "software-design-life-story-analogy"],
-      "templates": ["checkpoint-review", "pr-description", "code-review-checklist"]
+      "templates": ["checkpoint-review", "pr-description", "code-review-checklist", "sdlc"]
     },
     "agent-workflow": {
       "description": "Workflow for coding agents, to combine with any other profile (embedded-iot,agent-workflow): checkpoint reviews before compaction, pull requests and handoffs, slice and review briefs, the local merge gate and retros, AGENTS.md and CLAUDE.md, pull request and commit text, code review, repository consolidation and learning-cycle logs.",
@@ -47,9 +47,9 @@
       "templates": ["android-automation", "android-proot-phone-ops", "phone-voice-assistant", "tasker"]
     },
     "learning-loop": {
-      "description": "The self-improvement loop: the seven cognitive-layer instructions and the analyzer that turns results into learnings.",
+      "description": "The self-improvement loop: the seven cognitive-layer instructions, the analyzer that turns test results into learnings, and the retro for general project work.",
       "prompts": ["cognitive"],
-      "templates": ["learning-loop-analyzer", "checkpoint-review", "learning-cycle-report"]
+      "templates": ["learning-loop-analyzer", "checkpoint-review", "learning-cycle-report", "sdlc-retro"]
     },
     "liberty-citations": {
       "description": "Czech libertarian writing backed by verified, page-cited quotes, for the liberty-citations skill and its toolkit: the router, the citation rules and tool reference, finding and checking quotes, Czech texts with drug prohibition as home turf, Stoky posts from idea to submission, the Fórum Svobodného přístavu on Facebook, timestamped quotes from Kanál Svobodného přístavu videos, parody dabing subtitles, and toolkit setup and corpus upkeep.",
