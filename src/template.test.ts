@@ -173,7 +173,13 @@ describe('template helper pipelines', () => {
     expect(rendered.warnings?.[0]).toMatch(/unknown template helper/);
   });
 
-  it('keeps missing variables visible and does not execute later helpers', () => {
+  it('uses default for absent variables while preserving other missing placeholders', () => {
+    const rendered = renderTemplate('{{missing | default "anonymous" | toUpperCase}} / {{other}}', {});
+    expect(rendered.text).toBe('ANONYMOUS / {{other}}');
+    expect(rendered.missing).toEqual(['other']);
+  });
+
+  it('keeps missing variables visible when no default helper leads the pipeline', () => {
     const rendered = renderTemplate('{{missing | toUpperCase}}', {});
     expect(rendered.text).toBe('{{missing | toUpperCase}}');
     expect(rendered.missing).toEqual(['missing']);

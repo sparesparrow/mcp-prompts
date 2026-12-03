@@ -421,6 +421,8 @@ function renderNodes(nodes: Node[], scope: Scope, ctx: Context, out: string[]): 
         break;
       case 'var': {
         let value = lookup(node.name, scope, ctx);
+        // A leading default helper deliberately handles an absent value; otherwise it stays missing.
+        if (value === ABSENT && node.helpers?.[0]?.name === 'default') value = undefined;
         if (value !== ABSENT) {
           let failed = false;
           for (const filter of node.helpers ?? []) {
