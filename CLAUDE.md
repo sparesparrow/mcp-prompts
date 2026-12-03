@@ -716,3 +716,7 @@ Tool Execution → Result Capture → Pattern Learning → System Improvement
 - **Cross-Project Benefits**: Insights from one project improve others
 
 This cognitive development platform represents a significant advancement in AI-assisted software development, creating systems that genuinely learn and improve through accumulated experience.
+
+## Agent prompts
+
+@AGENTS.md

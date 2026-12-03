@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mcp-prompts": {
+      "command": "mcp-prompts",
+      "args": [
+        "--profile",
+        "software-dev,agent-workflow,learning-loop"
+      ]
+    }
+  }
+}
