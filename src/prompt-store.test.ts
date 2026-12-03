@@ -743,6 +743,7 @@ describe('bundled profiles', () => {
   it('serve the retro to the learning loop and to the agent workflow', () => {
     expect(served('learning-loop').map(p => p.id)).toContain('sdlc-retro');
     expect(served('agent-workflow').map(p => p.id)).toContain('sdlc-retro');
+    expect(served('software-dev').map(p => p.id)).toEqual(expect.arrayContaining(['sdlc-slice-brief', 'sdlc-review-brief', 'sdlc-local-gate', 'sdlc-retro']));
   });
 });
 

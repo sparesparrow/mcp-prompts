@@ -11,7 +11,7 @@ only those prompts; the rest do not exist for it.
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 20 |
 | `agent-workflow` | The coding agent's workflow, to add to another profile | 12 |
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
@@ -104,11 +104,12 @@ the install command or config for any client and any selection against the hoste
 
 ## What each profile serves
 
-**`software-dev`** (13 plain, 3 templates). An orchestrator for each project type that
+**`software-dev`** (13 plain, 7 templates). An orchestrator for each project type that
 `scripts/orchestrate-project.sh` detects (Android app, C++ backend, DevOps infrastructure, embedded
 IoT, generic, multi-platform IoT, Python backend, web backend, web frontend), the three analyst
 subagents (architecture, security, tests), `software-design-life-story-analogy`, and from the
-agent workflow `checkpoint-review`, `pr-description` and `code-review-checklist`. Nothing about
+agent workflow `checkpoint-review`, `pr-description` and `code-review-checklist`, and the `sdlc`
+group (slice brief, review brief, local merge gate, retro). Nothing about
 vehicles, voice or home automation. Add `agent-workflow` for the rest of the workflow.
 
 **`agent-workflow`** (12 templates). The `agent-workflow` group: `checkpoint-review` (look back and
@@ -179,7 +180,7 @@ cannot fill, so it always comes back incomplete).
 ## Combine and narrow
 
 - **Several profiles** serve the prompts of any of them: `--profile software-dev,embedded-iot`
-  serves 18 prompts (the analysts and three orchestrators are in both).
+  serves 25 prompts (the analysts and three orchestrators are in both).
 - **The other options narrow a profile**, they never widen it: `--profile voice-home --exclude openclaw`
   drops the three templates of the `openclaw` group; `--profile embedded-iot --templates claudepy-workflows` keeps the
   profile's plain prompts and only those two templates.

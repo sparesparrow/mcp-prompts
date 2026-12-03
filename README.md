@@ -261,7 +261,7 @@ much smaller:
 
 | Profile | For | Prompts |
 |---|---|---|
-| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 16 |
+| `software-dev` | Analysing and reviewing a software project, with checkpoint reviews and pull request text | 20 |
 | `agent-workflow` | The coding agent's workflow: checkpoints, slice and review briefs, merge gate, retros, AGENTS.md, PR and commit text, consolidation, learning-cycle logs | 12 |
 | `embedded-iot` | Firmware, Raspberry Pi, Android and device bridges | 12 |
 | `mia-vehicle` | The MIA in-car assistant at run time | 8 |
