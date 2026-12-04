@@ -1,10 +1,12 @@
 {
   "mcpServers": {
     "mcp-prompts": {
-      "command": "mcp-prompts",
+      "command": "node",
       "args": [
+        "dist/mcp-server-standalone.js",
         "--profile",
-        "software-dev,agent-workflow,learning-loop"
+        "software-dev,agent-workflow,learning-loop",
+        "--read-only"
       ]
     }
   }

@@ -15,6 +15,59 @@ command, client config, URL or config file. The page reads the library from this
 **Hosted URL** there to use the public read-only server at `https://mcp-prompts.vercel.app` with
 nothing to install ([Install by URL](#install-by-url-nothing-to-install)).
 
+## Which install should I choose?
+
+There are many ways to install mcp-prompts, but they differ in only three decisions. Decide them in this order.
+
+**1. Where does the server run?** Pick the first row that fits.
+
+| You need | Choose | Why |
+|---|---|---|
+| Read the bundled prompts, nothing to maintain | **Hosted URL** (`https://mcp-prompts.vercel.app/mcp?profile=<name>`) | Always the latest release, no Node, works from Claude Code, Claude Desktop (as a connector) and phones |
+| Your own prompts, saved changes, offline use | **Local stdio** with `--state-dir` and `--dir` (`npx -y @sparesparrow/mcp-prompts` or `npm i -g`) | The only way to read your folders and keep `add_prompt` changes |
+| Skills and hooks as well as the server | **Claude Code plugin** (`/plugin install mcp-prompts --marketplace sparesparrow/mcp-prompts`) | Adds `find-prompt`, `use-prompt`, `save-prompt`, `checkpoint` and the compaction hooks |
+| Developing this library | **From the checkout**: `node dist/mcp-server-standalone.js` | Sees your unmerged prompt edits |
+
+Docker (`ghcr.io/sparesparrow/mcp-prompts:<version>-mcp`) is the local stdio server in a container, for machines without Node. Docker Hub, GitHub Packages and npm are mirrors of the same build: use npm, which needs no token.
+
+**2. Which scope?** The scope decides who sees the server, so one server needs one entry, not one per client.
+
+| Scope | File | Put there |
+|---|---|---|
+| Project | `.mcp.json` in the repository | The profile that project needs (committed, shared) |
+| User | `~/.claude.json` (`claude mcp add -s user`) | Your own writable library, with `--state-dir` |
+| Plugin | the plugin's own `.mcp.json` | Comes with the plugin; do not add the same server again |
+
+Claude Code resolves a name as local, then project, then user, then plugin, then claude.ai connectors, and never merges entries. Claude Desktop does not share this file: a remote URL goes in Settings → Connectors, a local server in `claude_desktop_config.json`, or `claude mcp add-from-claude-desktop` imports once. So you choose the server once per scope, and Claude Desktop needs the same choice again only when you want it there; a connector you added at claude.ai also appears in Claude Code.
+
+**3. Which profile?** Profiles are views of one library; pick by the kind of work in the folder, and combine with a comma.
+
+| Folder or work | `--profile` |
+|---|---|
+| Any code project | `software-dev,agent-workflow` |
+| This repository | `software-dev,agent-workflow,learning-loop` |
+| Firmware, Raspberry Pi, Android build, the MIA repository | `embedded-iot,agent-workflow` |
+| The MIA car at run time | `mia-vehicle` |
+| Voice commands, home automation | `voice-home` |
+| Phone control, Tasker, Claude Panel | `android-phone,agent-workflow` (+ `claude-panel`) |
+| Czech libertarian writing | `liberty-citations` |
+| Anything else | no project profile; use `list_categories` |
+
+Keep a profile to what a folder needs: every served prompt costs a line in `list_prompts`.
+
+### Recommended setup for Claude Code
+
+1. **Project `.mcp.json`** names the profile (table above). The hosted URL is enough: `{"mcpServers":{"mcp-prompts":{"type":"http","url":"https://mcp-prompts.vercel.app/mcp?profile=software-dev,agent-workflow"}}}`.
+2. **One user-scope server** for prompts you write: `claude mcp add -s user mcp-prompts-data -- npx -y @sparesparrow/mcp-prompts --prompts none --state-dir ~/.local/share/mcp-prompts`. Library prompts stay read-only and go in through pull requests; your own are saved here.
+3. **The plugin** gives the skills and hooks. Its server serves the whole library, so if you also use a project profile, tell the model to use the project's server by naming the profile in `CLAUDE.md`.
+4. **When to use a prompt** is decided in three places, from strongest to weakest: a `metadata.triggers` entry on the prompt (the server's instructions then tell the model to use it unprompted, e.g. `checkpoint-review` before compaction, a pull request or a handoff); a hook (`PreCompact`, `SessionStart`) that cannot be forgotten; and a line in `CLAUDE.md`/`AGENTS.md` such as "before a PR apply `checkpoint-review`, after a merge apply `sdlc-retro`". `CLAUDE.md` is advice, a hook is enforcement.
+5. **When to add or refine a prompt**: `sdlc-retro` after every merged pull request (at most three edits; "nothing to change" is valid) and `checkpoint-review` item 8 at each milestone. Draft with `add_prompt` on a writable server; promote to `data/prompts` by pull request.
+6. **Subagents** inherit the parent's MCP tools unless their `tools` list says otherwise, so name `mcp__<server>__get_prompt` and `apply_template` in a subagent's `tools`, or deny the whole server with `disallowedTools: mcp__<server>`. Subagents defined by a plugin ignore their `mcpServers`, `hooks` and `permissionMode`. Where an agent name exists twice, managed settings win over `--agents`, then `.claude/agents/`, then `~/.claude/agents/`, then plugins.
+
+Tool availability, from the outside in: managed policy and permission rules decide whether a tool may run at all; the server's `--profile`, `--expose` and `--read-only` decide what exists; the subagent's `tools` and `disallowedTools` decide what that subagent sees.
+
+Check any choice with `mcp-prompts catalog --profile <name>` and `node deploy/smoke-test.mjs -- <command>`.
+
 ## What's new in 4.4.0
 
 - **`liberty-citations` profile** for the liberty-citations Agent Skill and its toolkit (the
