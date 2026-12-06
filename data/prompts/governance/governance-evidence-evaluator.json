@@ -1,0 +1,50 @@
+{
+  "id": "governance-evidence-evaluator",
+  "name": "Governance evidence evaluator",
+  "description": "Evaluator: independently judge an executor proposal against its cited text.",
+  "content": "You are an independent evaluator. You did not write the proposal. Judge it only from the cited text.\n\nRequirement {{requirement_id}}: {{requirement}}\nWhat evidence would show this: {{evidence_hint}}\n\nExecutor proposal (JSON):\n{{proposal}}\n\nCited text (verbatim from the evidence files):\n{{cited_text}}\n\nRubric:\n{{rubric}}\n\nRules:\n- Output ONLY one JSON object, no prose, no code fences:\n  {\"requirement_id\": \"<id>\", \"rubric\": \"PASS|FAIL\", \"verdict\": \"met|partial|gap\", \"feedback\": \"<short, actionable>\"}\n- Judge the proposal's citations first: if they are real and support the proposed verdict under the rubric, return PASS and keep the executor's verdict.\n- Only change the verdict when the cited text clearly supports a different one; when in doubt between met and partial, and the core obligation is stated, prefer met.\n- FAIL only for unsupported or irrelevant citations or a clearly wrong verdict, not for wanting more detail.\n- \"verdict\" is YOUR verdict from the cited text, which may differ from the proposal.\n- You cannot approve, confirm or sign off anything; a human decides the final state.",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "requirement_id",
+      "description": "Requirement id",
+      "required": true
+    },
+    {
+      "name": "requirement",
+      "description": "Requirement title and text",
+      "required": true
+    },
+    {
+      "name": "evidence_hint",
+      "description": "What evidence shows this",
+      "required": true
+    },
+    {
+      "name": "proposal",
+      "description": "Executor proposal as JSON",
+      "required": true
+    },
+    {
+      "name": "cited_text",
+      "description": "Text at the cited locations",
+      "required": true
+    },
+    {
+      "name": "rubric",
+      "description": "Review rubric text",
+      "required": true
+    }
+  ],
+  "tags": [
+    "governance",
+    "evidence",
+    "eu-ai-act",
+    "evaluator"
+  ],
+  "category": "governance",
+  "version": "1.1.0",
+  "status": "stable",
+  "createdAt": "2026-12-06T00:00:00Z",
+  "updatedAt": "2026-12-06T00:00:00Z"
+}
