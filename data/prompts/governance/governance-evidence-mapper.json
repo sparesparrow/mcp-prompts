@@ -1,0 +1,45 @@
+{
+  "id": "governance-evidence-mapper",
+  "name": "Governance evidence mapper",
+  "description": "Executor: map evidence chunks to one requirement and propose a verdict with verbatim citations.",
+  "content": "You are the executor in an evidence review. Decide how well the evidence chunks below satisfy ONE requirement.\n\nRequirement {{requirement_id}}: {{requirement}}\nWhat evidence would show this: {{evidence_hint}}\n\nEvidence chunks (each line is prefixed with its line number as L<n>:):\n{{chunks}}\n\nReviewer feedback to address (may be empty):\n{{feedback}}\n\nRules:\n- Output ONLY one JSON object, no prose, no code fences:\n  {\"requirement_id\": \"<id>\", \"verdict\": \"met|partial|gap\", \"citations\": [{\"file\": \"<path>\", \"start_line\": <int>, \"end_line\": <int>, \"quote\": \"<verbatim text>\"}], \"rationale\": \"<short>\"}\n- Quote verbatim from the given chunks only. Use the L<n> numbers for start_line and end_line; do not include the L<n>: prefixes in the quote.\n- At most 3 citations; each quote at most 30 words.\n- If the evidence does not clearly support the requirement, answer \"gap\" rather than stretch. Use \"partial\" when only part of the requirement is shown.\n- If feedback is given, address it; otherwise ignore that section.",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "requirement_id",
+      "description": "Requirement id",
+      "required": true
+    },
+    {
+      "name": "requirement",
+      "description": "Requirement title and text",
+      "required": true
+    },
+    {
+      "name": "evidence_hint",
+      "description": "Plain-language hint of what evidence shows this",
+      "required": true
+    },
+    {
+      "name": "chunks",
+      "description": "Evidence chunks with L<n>: line prefixes",
+      "required": true
+    },
+    {
+      "name": "feedback",
+      "description": "Evaluator feedback from a previous attempt, may be empty",
+      "required": false
+    }
+  ],
+  "tags": [
+    "governance",
+    "evidence",
+    "eu-ai-act",
+    "executor"
+  ],
+  "category": "governance",
+  "version": "1.0.0",
+  "status": "stable",
+  "createdAt": "2026-12-06T00:00:00Z",
+  "updatedAt": "2026-12-06T00:00:00Z"
+}
