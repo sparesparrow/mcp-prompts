@@ -8,6 +8,8 @@
   `checkpoint-review` (milestone sources point to the indexes), `mia-subagent-pr-brief`,
   `android-browser-agent`, `android-automation-router`, `termux-api-commands`,
   `termux-proot-bridge` and `scenario-multi-ai-pr-review`. Prompt ids and variables are unchanged.
+- `ai-self-improvement-orchestrator` and `claudepy-esp32-android-bridge-workflow` are rewritten as goal,
+  facts and success criteria (2.0.0), without preset status claims or example code. Same ids and variables.
 
 ### Docs
 - CLAUDE.md is 15 kB instead of 33 kB: status, roadmap, test logs and examples of tools that no longer
