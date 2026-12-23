@@ -312,6 +312,7 @@ const ChangeSchema = z.object({
 });
 const RenderSchema = z.object({
   id: z.string(),
+  version: z.union([z.string(), z.number()]).optional().describe('The version of the template that was filled'),
   text: z.string().describe('The template with the given values filled in'),
   missing: z.array(z.string()).describe('Placeholders left in the text because no value was given'),
   unused: z.array(z.string()).describe('Values given that the template does not use'),
@@ -490,7 +491,7 @@ function registerTools(server: McpServer, store: PromptStore, readOnly: boolean,
     // The filled text stays a block of its own so it can be used as it is.
     return result(
       [text(rendered.text), ...(notes.length > 0 ? [text(`[mcp-prompts] ${notes.join(' ')}`)] : [])],
-      { id, ...rendered }
+      { id, version: store.get(id).version, ...rendered }
     );
   });
 
