@@ -110,3 +110,12 @@ once. A setting, `matching: off`, turns it off.
 - How an added-at-run-time prompt can be told apart from a library prompt.
 
 If any of these fails, stop and revise this design.
+
+## Changes made while building (not yet approved)
+
+- Source 2 also reads `?profile=` from a server's `url`. A repository whose server narrows with
+  `prompts` or `templates` is left unfiltered, so ids it asked for are never refused.
+- The classifier call is limited to 3 seconds and the first 4,000 characters. A call during the
+  catalog load waits at most 5 seconds, then passes through.
+- A failed load is retried once. A persistent failure gives two notices, and a slow load none.
+- Project rules look at both the repository root and the session root, with more marker files.
