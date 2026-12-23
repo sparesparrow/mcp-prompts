@@ -1,5 +1,28 @@
 # Release notes
 
+## 4.5.2
+
+### Claude Code plugin: prompts that fit the work
+- `list_prompts` shows only the prompts that fit the repository and the current request. The
+  repository sets the allowed profiles; one small model call per typed prompt picks among them.
+  `get_prompt` and `apply_template` refuse library prompts outside the allowed profiles. Your own
+  prompts are never filtered. This is a relevance filter, not access control.
+- It is on by default. The `matching` setting `off` turns it off and `profiles` sets the allowed
+  profiles yourself. It needs a Claude Code version that loads plugin mods; where mods are off,
+  nothing is filtered.
+
+### Listing
+- `server.json` and `mcpName` prepare the listing in the MCP Registry as
+  `io.github.sparesparrow/mcp-prompts`.
+
+### Library
+- `sdlc-local-gate` compares test counts with the base and fetches explicit refspecs.
+
+### Upgrading
+Server tools, prompt ids, endpoints and install options are the same. Plugin users get the matching
+above; set `matching` to `off` for the previous lists.
+
+---
 ## 4.5.1
 
 ### Library
