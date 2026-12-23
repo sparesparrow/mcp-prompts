@@ -20,7 +20,7 @@ jobs:
       id-token: write # the registry checks the io.github.sparesparrow name through GitHub OIDC
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check that the npm release carries mcpName
         run: |
