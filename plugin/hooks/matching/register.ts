@@ -1,5 +1,7 @@
 // Wires the matching to Claude Code's events. It filters what is listed for relevance only: on any
-// failure the call or prompt goes on as it was, with one notice per session.
+// failure the call or prompt goes on as it was. A failure is reported once; a load that keeps
+// failing shows two notices, one when it first fails and one when it is given up for the session.
+// A slow load passes calls and prompts through with no notice.
 
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 import { allowedProfiles, type RepoFacts } from './allowed'
@@ -45,7 +47,8 @@ function runner($: EngineInterface, options: PluginOptions): Run {
     MCP_PROMPTS_EXCLUDE: '',
   }
   return async args => {
-    const argv = ['npx', '-y', '--package', PACKAGE, 'mcp-prompts', ...args]
+    // --prefix: npx in a checkout of this package would take it for the package and find no binary.
+    const argv = ['npx', '-y', '--prefix', `${$.plugin.root}/npmrc`, '--package', PACKAGE, 'mcp-prompts', ...args]
     const { exitCode, stdout, stderr } = await $.process.run(argv, { env, timeoutMs: 30_000 })
     if (exitCode !== 0) {
       throw new Error(`mcp-prompts ${args.join(' ')} exited ${exitCode}: ${stderr.trim().split('\n').pop() ?? ''}`)
@@ -120,6 +123,43 @@ async function loadSoon($: EngineInterface, options: PluginOptions, state: State
   }
 }
 
+const EVAL = 'match-eval'
+
+/** How one sample was classified: a profile, `none`, or why there was neither. */
+async function classified($: EngineInterface, text: string, profiles: Profile[]): Promise<string> {
+  let raw: string | undefined
+  let failure: string | undefined
+  const pick = await pickProfile(text, profiles, undefined, async (prompt, labels) => {
+    try {
+      raw = await $.model.classify(prompt, labels)
+    } catch (error) {
+      failure = reasonOf(error)
+      throw error
+    }
+    return raw
+  })
+  // In a session no answer leaves the pick alone, as none does; here only a real none counts.
+  if (failure !== undefined) return `error: ${failure}`
+  return pick ?? (raw === 'none' ? 'none' : 'no answer')
+}
+
+/** Classifies samples.json against every profile of the library: the score, then the misses. */
+async function matchEval($: EngineInterface, options: PluginOptions): Promise<string> {
+  try {
+    const profiles = await knownProfiles(runner($, options))
+    const file = String(await $.fs.read(`${$.plugin.root}/hooks/matching/samples.json`))
+    const samples = JSON.parse(file) as { text: string; expect: string }[]
+    const misses: string[] = []
+    for (const sample of samples) {
+      const got = await classified($, sample.text, profiles)
+      if (got !== sample.expect) misses.push(`miss: "${sample.text}" expected ${sample.expect}, got ${got}`)
+    }
+    return [`${samples.length - misses.length}/${samples.length}`, ...misses].join('\n')
+  } catch (error) {
+    return `${EVAL} could not run: ${reasonOf(error)}`
+  }
+}
+
 export const register: Register = (on, options) => {
   if (options.matching === 'off') return
 
@@ -128,11 +168,18 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     // Not waited for: the session starts while npx runs. A failure is reported by load.
     load($, options, state).catch(() => {})
+    await $.command.register({
+      name: EVAL,
+      description: 'Score prompt matching on the sample requests (calls the model once per sample)',
+      isHidden: true,
+    })
     return next(e)
   }).catch(async ($, e, next) => {
     await report($, state, next.error.message)
     return next(e)
   })
+
+  on('command.run', { command: EVAL }, async $ => ({ text: await matchEval($, options) }))
 
   on('prompt.submit', async ($, e, next) => {
     if (e.command || e.isMeta) return next(e)

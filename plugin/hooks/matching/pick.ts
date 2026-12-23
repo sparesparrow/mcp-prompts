@@ -14,17 +14,25 @@ export async function pickProfile(
   previous: string | undefined,
   classify: (text: string, labels: string[]) => Promise<string | undefined>,
 ): Promise<string | undefined> {
-  const choices = allowed
-    .filter(profile => profile.name !== ALWAYS)
-    .map(profile => ({ name: profile.name, label: `${profile.name}: ${profile.description}` }))
+  const choices = allowed.filter(profile => profile.name !== ALWAYS)
   if (choices.length === 0) return previous
+  // Labels are bare names: the classifier names none when a label carries its description.
+  const question = [
+    'Which profile fits the request below? Answer none if none does.',
+    '',
+    'Profiles:',
+    ...choices.map(profile => `- ${profile.name}: ${profile.description}`),
+    '',
+    'Request:',
+    text,
+  ].join('\n')
   let answer: string | undefined
   try {
-    answer = await classify(text, [...choices.map(choice => choice.label), 'none'])
+    answer = await classify(question, [...choices.map(profile => profile.name), 'none'])
   } catch {
     return previous
   }
-  return choices.find(choice => choice.label === answer)?.name ?? previous
+  return choices.find(profile => profile.name === answer)?.name ?? previous
 }
 
 /** The profiles to list: agent-workflow and the pick, or everything allowed while there is no pick. */

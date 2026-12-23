@@ -17,12 +17,23 @@ function fake(answer: string | undefined) {
   return { calls, classify }
 }
 
-test('the label the classifier answers names the profile', async () => {
-  const { calls, classify } = fake('embedded-iot: firmware and devices')
+// The real classifier names no label when a label carries its description, so the labels are bare
+// names and the descriptions go with the request.
+test('the labels are bare names, and the text holds each name, its description and the request', async () => {
+  const { calls, classify } = fake('embedded-iot')
   expect(await pickProfile('flash the board', allowed, 'software-dev', classify)).toBe('embedded-iot')
   expect(calls).toEqual([{
-    text: 'flash the board',
-    labels: ['software-dev: code projects', 'embedded-iot: firmware and devices', 'none'],
+    text: [
+      'Which profile fits the request below? Answer none if none does.',
+      '',
+      'Profiles:',
+      '- software-dev: code projects',
+      '- embedded-iot: firmware and devices',
+      '',
+      'Request:',
+      'flash the board',
+    ].join('\n'),
+    labels: ['software-dev', 'embedded-iot', 'none'],
   }])
 })
 

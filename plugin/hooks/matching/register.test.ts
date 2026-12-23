@@ -14,18 +14,22 @@ const PROFILES: Record<string, string[]> = {
 const LIBRARY = ['checkpoint-review', ...Object.values(PROFILES).flat()]
 const SERVED = [...LIBRARY, 'mine']
 
-type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; served?: string[]; answer?: (e: any) => unknown }
+type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; served?: string[]; answer?: (e: any) => unknown; samples?: { text: string; expect: string }[] }
 
 /** The engine beneath the mod: an embedded repository, a catalog of the profiles above and a server. */
-function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = SERVED, answer }: Options = {}) {
+function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = SERVED, answer, samples = [] }: Options = {}) {
   // exit and gate can be changed while a test runs; the gate holds every catalog run back.
-  const seen = { exit, gate: Promise.resolve() as Promise<void>, clock: mock.clock(on), runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[] }
+  const seen = { exit, gate: Promise.resolve() as Promise<void>, clock: mock.clock(on), runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[], commands: [] as any[] }
   on('session.start', (_$: any, e: any) => ({ cwd: e.cwd }))
   on('session.root', () => ({ value: '/repo' }))
   on('fs.list', () => ({ value: files.map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0 })) }))
   on('fs.exists', () => ({ value: false }))
-  on('fs.read', () => ({ value: '{}' }))
+  on('fs.read', (_$: any, e: any) => ({ value: e.path.endsWith('/hooks/matching/samples.json') ? JSON.stringify(samples) : '{}' }))
   on('command.list', () => ({ value: [] }))
+  on('command.register', (_$: any, e: any) => {
+    seen.commands.push(e)
+    return { value: { command: e.name } }
+  })
   on('ui.toast', (_$: any, e: any) => {
     seen.toasts.push(JSON.stringify(e))
     return { value: undefined }
@@ -33,7 +37,7 @@ function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = S
   on('model.classify', (_$: any, e: any) => {
     seen.classified++
     const wanted = pick === undefined ? 'embedded-iot' : pick()
-    return { value: e.labels.find((label: string) => label.startsWith(`${wanted}:`)) }
+    return { value: e.labels.find((label: string) => label === wanted) }
   })
   on('process.run', async (_$: any, e: any) => {
     seen.runs.push({ argv: [...e.argv], init: e.init })
@@ -96,7 +100,11 @@ test('the catalog is read once, from the pinned package, with the plugin setting
   // profiles, the library, and each of the three allowed profiles
   expect(seen.runs.length).toBe(5)
   const { argv, init } = seen.runs[0]!
-  expect(argv).toEqual(['npx', '-y', '--package', '@sparesparrow/mcp-prompts@4.5.1', 'mcp-prompts', 'profiles', '--json'])
+  // Without the prefix, npx inside a checkout of the package itself takes the checkout for it and
+  // finds no binary.
+  const prefix = argv[3]!
+  expect(prefix.endsWith('/npmrc')).toBe(true)
+  expect(argv).toEqual(['npx', '-y', '--prefix', prefix, '--package', '@sparesparrow/mcp-prompts@4.5.1', 'mcp-prompts', 'profiles', '--json'])
   expect(init.timeoutMs).toBe(30000)
   expect(init.env.NPM_CONFIG_USERCONFIG.endsWith('/npmrc/npm.npmrc')).toBe(true)
   expect(init.env).toEqual({
@@ -292,4 +300,57 @@ test('slash commands and hidden prompts are not classified', async ($, on) => {
   await submit($, 'a notification', { isMeta: true })
   expect(seen.classified).toBe(0)
   expect(seen.runs).toEqual([])
+})
+
+const SAMPLES = [
+  { text: 'thanks', expect: 'none' },
+  { text: 'flash the board', expect: 'embedded-iot' },
+  { text: 'turn on the heating in the car', expect: 'mia-vehicle' },
+  { text: 'ahoj', expect: 'none' },
+]
+
+const evaluate = async ($: any): Promise<string> =>
+  (await $.command.run({ command: 'match-eval' })).text
+
+test('match-eval hits exactly the samples that expect none when the classifier always says none', async ($, on) => {
+  const seen = world(on, { samples: SAMPLES, pick: () => 'none' })
+  expect(await evaluate($)).toBe([
+    '2/4',
+    'miss: "flash the board" expected embedded-iot, got none',
+    'miss: "turn on the heating in the car" expected mia-vehicle, got none',
+  ].join('\n'))
+  expect(seen.classified).toBe(4)
+})
+
+test('match-eval offers every profile of the library, whatever the repository allows', async ($, on) => {
+  world(on, { samples: SAMPLES, pick: () => 'mia-vehicle', files: [] })
+  expect((await evaluate($)).split('\n')[0]).toBe('1/4')
+})
+
+test('match-eval counts no answer and a failing classifier as misses, not as none', async ($, on) => {
+  let calls = 0
+  world(on, {
+    samples: SAMPLES,
+    pick: () => {
+      if (++calls === 4) throw new Error('no model')
+      return 'something else'
+    },
+  })
+  const [score, ...misses] = (await evaluate($)).split('\n')
+  expect(score).toBe('0/4')
+  expect(misses[0]).toBe('miss: "thanks" expected none, got no answer')
+  expect(misses[3]).toContain('miss: "ahoj" expected none, got error: ')
+})
+
+test('match-eval says why when the samples cannot be run', async ($, on) => {
+  world(on, { samples: SAMPLES, exit: 1 })
+  const text = await evaluate($)
+  expect(text).toContain('match-eval could not run: ')
+  expect(text).toContain('npm error offline')
+})
+
+test('session.start declares match-eval, hidden from the menu', async ($, on) => {
+  const seen = world(on)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: false })
+  expect(seen.commands.map(e => [e.name, e.isHidden])).toEqual([['match-eval', true]])
 })
