@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sparesparrow/mcp-prompts",
+  "title": "MCP Prompts",
+  "description": "Store, search and serve reusable prompts and templates, with profiles for each kind of work.",
+  "repository": {
+    "url": "https://github.com/sparesparrow/mcp-prompts",
+    "source": "github"
+  },
+  "version": "4.5.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@sparesparrow/mcp-prompts",
+      "version": "4.5.2",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "MCP_PROMPTS_PROFILE",
+          "description": "Comma-separated profiles to serve, for example software-dev,agent-workflow. Unset serves all.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [{ "type": "streamable-http", "url": "https://mcp-prompts.vercel.app/mcp" }]
+}
