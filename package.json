@@ -1,6 +1,7 @@
 {
   "name": "@sparesparrow/mcp-prompts",
-  "version": "4.5.1",
+  "version": "4.5.2",
+  "mcpName": "io.github.sparesparrow/mcp-prompts",
   "description": "Simple MCP server for managing AI prompts and agent configurations with direct claude CLI orchestration",
   "main": "dist/mcp-server-standalone.js",
   "types": "dist/mcp-server-standalone.d.ts",
@@ -56,6 +57,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:mod": "claude plugin test plugin",
     "lint": "eslint src --ext .ts,.js",
     "lint:fix": "eslint src --ext .ts,.js --fix",
     "type-check": "tsc --noEmit",
@@ -82,6 +84,7 @@
     "globals": "^15.15.0",
     "tsx": "^4.19.0",
     "typescript": "^5.9.3",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
   "engines": {

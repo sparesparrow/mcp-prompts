@@ -14,6 +14,7 @@ pnpm run build           # tsc (declarations) then swc (JavaScript) into dist/; 
 pnpm run type-check      # tsc --noEmit, tests included
 pnpm run lint            # eslint on src; warnings are expected, errors fail CI
 pnpm test                # vitest run
+pnpm run test:mod        # tests of the plugin's hooks module; needs the claude CLI, CI does not run it
 pnpm run sync:plugin     # regenerate plugin/hooks/*.md from the library; a test fails if they drift
 pnpm run dev             # stdio server from source, restarting on change
 pnpm run dev:http        # HTTP server from source
@@ -64,7 +65,8 @@ CI (`.github/workflows/test-matrix.yml`) runs lint, type-check, tests and build 
 - npm: `mcp-prompts` (stdio) and `mcp-prompts-http`. The package ships `dist`, `data/prompts`, `deploy`, `examples`, `scripts` and `migrations`.
 - Docker, from `.github/workflows/docker-publish.yml`, pushed to GitHub Container Registry and Docker Hub: `Dockerfile` (tag `latest`, HTTP, read-only by default), `Dockerfile.mcp` (tag `mcp`, stdio, changes kept in memory) and `Dockerfile.file` (tag `file`, stdio, changes saved to `/data`).
 - Public endpoint: https://mcp-prompts.vercel.app. It is read-only, has no authentication and keeps storage in memory. Vercel deploys only pushes to `main`, and `/version` must report the released version afterwards. Clients use `/mcp?profile=<name>`, so keep those URLs and profile names working. Don't enable writes on the public service without a strong token, durable storage and a reviewed access policy (see `deploy/vercel.md`).
-- Claude Code plugin (`plugin/`): `plugin/.mcp.json` pins a published `@sparesparrow/mcp-prompts` version. Bump the pin only after that version is published.
+- Claude Code plugin (`plugin/`): `plugin/.mcp.json` pins a published `@sparesparrow/mcp-prompts` version, and `plugin/hooks/matching/membership.ts` pins the same one (a test compares them). Bump both only after that version is published.
+- MCP Registry: `server.json` lists the npm package and the public endpoint under `io.github.sparesparrow/mcp-prompts` (`mcpName` in `package.json`). A release bumps both versions in `server.json` (a test compares them). After the npm publish, run `.github/workflows/publish-mcp-registry.yml` by hand.
 - Releases are a maintainer's job. Pushing a version tag runs the npm publish and Docker publish workflows. `release.yml` and `publish-github-packages.yml` run only when started by hand.
 
 ## Profiles

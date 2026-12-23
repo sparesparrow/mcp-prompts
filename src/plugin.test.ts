@@ -60,6 +60,15 @@ describe('plugin hooks', () => {
   });
 });
 
+describe('plugin matching mod', () => {
+  it('pins the same package in the matching mod as in .mcp.json', () => {
+    const config = JSON.parse(fs.readFileSync(path.join(plugin, '.mcp.json'), 'utf8'));
+    const pinned = (config.mcpServers.prompts.args as string[]).find((arg) => arg.startsWith('@sparesparrow/mcp-prompts@'));
+    expect(pinned).toBeDefined();
+    expect(fs.readFileSync(path.join(plugin, 'hooks', 'matching', 'membership.ts'), 'utf8')).toContain(`'${pinned}'`);
+  });
+});
+
 describe('plugin skills', () => {
   const skills = fs.readdirSync(path.join(plugin, 'skills'));
 

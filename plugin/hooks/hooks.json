@@ -1,5 +1,6 @@
 {
-  "description": "Checkpoint reviews (mcp-prompts checkpoint-review): compaction summaries end with a checkpoint, and the session is reminded of it afterwards. MCP_PROMPTS_CHECKPOINT_HOOKS=off turns both off.",
+  "description": "Checkpoint reviews (mcp-prompts checkpoint-review): compaction summaries end with a checkpoint, and the session is reminded of it afterwards. MCP_PROMPTS_CHECKPOINT_HOOKS=off turns both off. Matching (module): lists only the prompts that fit the repository and the request; the matching setting turns it off.",
+  "modules": ["./matching/register.ts"],
   "hooks": {
     "PreCompact": [
       {

@@ -1,0 +1,44 @@
+name: Publish to MCP Registry
+
+# Run by hand after the npm release. A version published to the registry
+# cannot be changed.
+on:
+  workflow_dispatch:
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.1
+  # SHA-256 of mcp-publisher_linux_amd64.tar.gz for that version.
+  MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
+
+jobs:
+  publish:
+    name: Publish server.json
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write # the registry checks the io.github.sparesparrow name through GitHub OIDC
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Check that the npm release carries mcpName
+        run: |
+          VERSION=$(node -p "require('./server.json').version")
+          FOUND=$(npm view "@sparesparrow/mcp-prompts@$VERSION" mcpName)
+          if [ "$FOUND" != "$(node -p "require('./server.json').name")" ]; then
+            echo "::error::@sparesparrow/mcp-prompts@$VERSION on npm has no matching mcpName. Release a new version first."
+            exit 1
+          fi
+
+      - name: Download mcp-publisher
+        run: |
+          curl -sSfL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$MCP_PUBLISHER_SHA256  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+
+      - name: Publish
+        run: |
+          ./mcp-publisher validate
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

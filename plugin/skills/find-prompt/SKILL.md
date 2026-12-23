@@ -26,6 +26,9 @@ The tools below belong to the plugin's `prompts` server.
    content only if the user asks or one result is a clear match.
 5. To fill and use one, continue with `/mcp-prompts:use-prompt <id>`.
 
+Prompt matching limits search results to the prompts that fit the repository and the request; the `profiles` and
+`matching` settings widen them, and an allowed id can still be fetched directly with `get_prompt`.
+
 If the `prompts` tools are missing, the server did not start: check `/mcp`. With the `github` registry the usual
 cause is a missing or expired token (npm reports 401). Setting the registry to `npm` in `/config` installs the
 same package without a token.
