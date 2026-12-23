@@ -1,6 +1,6 @@
 # Context-matched prompts: a Claude Code mod
 
-Status: draft, waiting for approval. Date: 2026-12-23.
+Status: approved. Date: 2026-12-23.
 
 ## Intent
 
