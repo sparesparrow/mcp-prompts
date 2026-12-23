@@ -1,0 +1,18 @@
+{
+  "id": "governance-review-rubric",
+  "name": "Governance review rubric",
+  "description": "Five-point rubric used by the evaluator.",
+  "content": "1. Citations are real and relevant: each quote exists at the cited lines and bears on the requirement.\n2. The verdict matches the strength of the evidence: met when the cited text directly states the requirement's core obligation is in place; it need not use the regulation's wording, need not be exhaustive and need not show every sub-detail.\n3. The met/partial boundary is respected: partial only when some of the obligation's distinct elements are unevidenced, or when it is planned or in progress; gap when nothing relevant is cited or the text contradicts it. Absence of extra detail that the requirement does not demand is NOT a reason for partial.\n4. No claims go beyond the evidence: nothing is assumed that the cited text does not state.\n5. The rationale is concise and explains the link between quote and requirement.",
+  "isTemplate": true,
+  "variables": [],
+  "tags": [
+    "governance",
+    "eu-ai-act",
+    "rubric"
+  ],
+  "category": "governance",
+  "version": "1.1.0",
+  "status": "stable",
+  "createdAt": "2026-12-06T00:00:00Z",
+  "updatedAt": "2026-12-06T00:00:00Z"
+}

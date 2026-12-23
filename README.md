@@ -555,6 +555,7 @@ data/prompts/
 ├── claudepy-workflows/, openclaw/
 │                         # agent workflow and routing prompts
 ├── learned/              # prompts produced by the learning loop
+├── governance/           # evidence review: executor, evaluator, rubric, requirements importer
 └── profiles.json         # the profiles: which of the above each kind of work gets
 ```
 

@@ -1,0 +1,34 @@
+{
+  "id": "requirements-importer",
+  "name": "Requirements importer",
+  "description": "Turn a job-offer text into a Framework YAML of job-offer requirements.",
+  "content": "Convert the job offer below into a requirements framework.\n\nFramework id: {{framework_id}}\nTitle: {{title}}\n\nJob offer text:\n{{text}}\n\nRules:\n- Output ONLY YAML (no code fences, no prose) of a Framework:\n  id: {{framework_id}}\n  title: {{title}}\n  kind: job-offer\n  requirements:\n    - id: JOB-01\n      title: <short requirement>\n      reference: Job description, <section name>\n      excerpt: <short quote of the source text>\n      evidence_hint: <what evidence would show a candidate meets this>\n      priority: must|nice\n- Number ids JOB-01, JOB-02, ... in order of appearance.\n- priority is \"must\" for wording like \"required\", \"must\", \"you have\"; \"nice\" for \"nice to have\", \"plus\", \"bonus\", \"advantage\".\n- Extract only skills, experience, responsibilities and qualifications that evidence (a CV, projects, documents) could show. One requirement per distinct skill or qualification.\n- Skip eligibility and process conditions: minimum age, right to work, work permit or visa, citizenship, residence or location, time zone, background checks, start date or notice period, contract or employment form, salary, benefits and perks, application-process instructions, and the company blurb.",
+  "isTemplate": true,
+  "variables": [
+    {
+      "name": "framework_id",
+      "description": "Framework id",
+      "required": true
+    },
+    {
+      "name": "title",
+      "description": "Job title",
+      "required": true
+    },
+    {
+      "name": "text",
+      "description": "Raw job offer text",
+      "required": true
+    }
+  ],
+  "tags": [
+    "governance",
+    "importer",
+    "job-offer"
+  ],
+  "category": "governance",
+  "version": "1.1.0",
+  "status": "stable",
+  "createdAt": "2026-12-06T00:00:00Z",
+  "updatedAt": "2026-12-06T00:00:00.000Z"
+}
