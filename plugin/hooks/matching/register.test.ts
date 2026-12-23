@@ -1,0 +1,207 @@
+import { test, expect } from 'claude-code/testing'
+
+const LIST = 'mcp__plugin_mcp-prompts_prompts__list_prompts'
+const GET = 'mcp__plugin_mcp-prompts_prompts__get_prompt'
+const APPLY = 'mcp__mcp-prompts__apply_template'
+
+const PROFILES: Record<string, string[]> = {
+  // checkpoint-review is left out on purpose: it must be listed and allowed all the same.
+  'agent-workflow': ['handoff'],
+  'software-dev': ['code-review'],
+  'embedded-iot': ['gpio'],
+  'mia-vehicle': ['mia'],
+}
+const LIBRARY = ['checkpoint-review', ...Object.values(PROFILES).flat()]
+const SERVED = [...LIBRARY, 'mine']
+
+type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; answer?: (e: any) => unknown }
+
+/** The engine beneath the mod: an embedded repository, a catalog of the profiles above and a server. */
+function world(on: any, { exit = 0, pick, files = ['platformio.ini'], answer }: Options = {}) {
+  const seen = { runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[] }
+  on('session.root', () => ({ value: '/repo' }))
+  on('fs.list', () => ({ value: files.map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0 })) }))
+  on('fs.exists', () => ({ value: false }))
+  on('fs.read', () => ({ value: '{}' }))
+  on('command.list', () => ({ value: [] }))
+  on('ui.toast', (_$: any, e: any) => {
+    seen.toasts.push(JSON.stringify(e))
+    return { value: undefined }
+  })
+  on('model.classify', (_$: any, e: any) => {
+    seen.classified++
+    const wanted = pick === undefined ? 'embedded-iot' : pick()
+    return { value: e.labels.find((label: string) => label.startsWith(`${wanted}:`)) }
+  })
+  on('process.run', (_$: any, e: any) => {
+    seen.runs.push({ argv: [...e.argv], init: e.init })
+    const args = e.argv.slice(e.argv.indexOf('mcp-prompts') + 1)
+    const at = args.indexOf('--profile')
+    const ids = at < 0 ? LIBRARY : PROFILES[args[at + 1]] ?? []
+    const out = args[0] === 'profiles'
+      ? { profiles: Object.keys(PROFILES).map(name => ({ name, description: `${name} work` })) }
+      : { served: ids.map(id => ({ id, source: 'library' })) }
+    return { value: { exitCode: exit, stdout: exit === 0 ? JSON.stringify(out) : '', stderr: exit === 0 ? '' : 'npm error offline\n', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('tool.call', (_$: any, e: any) => {
+    seen.lists.push(e)
+    if (answer) return answer(e)
+    if (!e.tool.endsWith('list_prompts')) return { result: `served ${e.id}` }
+    const offset = e.offset ?? 0
+    const limit = e.limit ?? 20
+    const prompts = SERVED.slice(offset, offset + limit).map(id => ({ id }))
+    return { result: JSON.stringify({ total: SERVED.length, count: prompts.length, offset, limit, has_more: offset + limit < SERVED.length, prompts }) }
+  })
+  on('prompt.submit', (_$: any, e: any) => {
+    seen.context.push(e.context ?? [])
+    return { text: e.text, context: e.context }
+  })
+  return seen
+}
+
+const submit = ($: any, text: string, more: object = {}) =>
+  $.prompt.submit({ text, wait: false, origin: { kind: 'human' }, ...more })
+
+const listed = async ($: any, more: object = {}): Promise<string[]> => {
+  const { result } = await $.tool.call({ tool: LIST, ...more })
+  return JSON.parse(result).prompts.map((prompt: { id: string }) => prompt.id)
+}
+
+test('list_prompts returns only agent-workflow, the picked profile and own prompts', async ($, on) => {
+  const seen = world(on)
+  await submit($, 'flash the board')
+  const { result } = await $.tool.call({ tool: LIST } as any)
+  expect(JSON.parse(result as string)).toEqual({
+    total: 4, count: 4, offset: 0, limit: 20, has_more: false,
+    prompts: [{ id: 'checkpoint-review' }, { id: 'handoff' }, { id: 'gpio' }, { id: 'mine' }],
+  })
+  expect(seen.toasts).toEqual([])
+})
+
+test('the catalog is read once, from the pinned package, with the plugin settings and no inherited selection', { options: { registry: 'npm', prompts_dir: '/mine' } }, async ($, on) => {
+  const seen = world(on)
+  await listed($)
+  await listed($)
+  // profiles, the library, and each of the three allowed profiles
+  expect(seen.runs.length).toBe(5)
+  const { argv, init } = seen.runs[0]!
+  expect(argv).toEqual(['npx', '-y', '--package', '@sparesparrow/mcp-prompts@4.5.1', 'mcp-prompts', 'profiles', '--json'])
+  expect(init.timeoutMs).toBe(30000)
+  expect(init.env.NPM_CONFIG_USERCONFIG.endsWith('/npmrc/npm.npmrc')).toBe(true)
+  expect(init.env).toEqual({
+    NPM_CONFIG_USERCONFIG: init.env.NPM_CONFIG_USERCONFIG,
+    NODE_AUTH_TOKEN: '',
+    PROMPTS_EXTRA_DIRS: '/mine',
+    PROMPTS_CATALOG_URL: '',
+    MCP_PROMPTS_PROFILE: '',
+    MCP_PROMPTS_PROMPTS: '',
+    MCP_PROMPTS_TEMPLATES: '',
+    MCP_PROMPTS_EXCLUDE: '',
+  })
+})
+
+test('get_prompt passes for an allowed id that was not picked and is denied outside the allowed set', async ($, on) => {
+  const seen = world(on)
+  await submit($, 'flash the board')
+  expect(await $.tool.call({ tool: GET, id: 'code-review' } as any)).toMatchObject({ result: 'served code-review' })
+  expect(await $.tool.call({ tool: GET, id: 'checkpoint-review' } as any)).toMatchObject({ result: 'served checkpoint-review' })
+  expect(await $.tool.call({ tool: GET, id: 'mine' } as any)).toMatchObject({ result: 'served mine' })
+  const before = seen.lists.length
+  const denied = await $.tool.call({ tool: APPLY, id: 'mia' } as any)
+  expect(denied.deny).toBe('"mia" is outside the prompts this repository allows (agent-workflow, software-dev, embedded-iot). Set the plugin\'s "profiles" setting to include its profile.')
+  expect(seen.lists.length).toBe(before)
+})
+
+test('the profiles setting decides what is allowed', { options: { profiles: 'mia-vehicle' } }, async ($, on) => {
+  world(on)
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'mia', 'mine'])
+})
+
+test('a subagent is listed every allowed prompt', async ($, on) => {
+  world(on)
+  await submit($, 'flash the board')
+  expect(await listed($, { agentId: 'a1' })).toEqual(['checkpoint-review', 'handoff', 'code-review', 'gpio', 'mine'])
+})
+
+test('a directory with no manifest lists agent-workflow, not nothing', async ($, on) => {
+  const seen = world(on, { files: [] })
+  await submit($, 'hello')
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'mine'])
+  expect(seen.classified).toBe(0)
+})
+
+test('paging counts what is left, and an offset beyond it gives an empty page', async ($, on) => {
+  world(on)
+  await submit($, 'flash the board')
+  expect(await listed($, { limit: 2, offset: 1 })).toEqual(['handoff', 'gpio'])
+  const { result } = await $.tool.call({ tool: LIST, offset: 9 } as any)
+  expect(JSON.parse(result as string)).toEqual({ total: 4, count: 0, offset: 9, limit: 20, has_more: false, prompts: [] })
+})
+
+test('arguments the server would refuse reach it as they are', async ($, on) => {
+  const seen = world(on)
+  await listed($, { limit: 0 })
+  await listed($, { limit: 51 })
+  await listed($, { offset: -1 })
+  expect(seen.lists.map(e => [e.limit, e.offset])).toEqual([[0, undefined], [51, undefined], [undefined, -1]])
+})
+
+test('a list_prompts error or a result that is not JSON comes back as it came', async ($, on) => {
+  let answer: any = { result: 'no such category', isError: true }
+  world(on, { answer: () => answer })
+  expect(await $.tool.call({ tool: LIST } as any)).toMatchObject({ result: 'no such category' })
+  answer = { result: 'not json' }
+  expect(await $.tool.call({ tool: LIST } as any)).toMatchObject({ result: 'not json' })
+})
+
+test('a failing catalog passes calls and prompts through, with one notice', async ($, on) => {
+  const seen = world(on, { exit: 1 })
+  await submit($, 'flash the board')
+  expect(await listed($)).toEqual(SERVED)
+  expect(await listed($, { limit: 2, offset: 1 })).toEqual(['handoff', 'code-review'])
+  expect(await $.tool.call({ tool: GET, id: 'mia' } as any)).toMatchObject({ result: 'served mia' })
+  expect(seen.context).toEqual([[]])
+  expect(seen.toasts.length).toBe(1)
+  expect(seen.toasts[0]).toContain('Prompt matching is off for this call: ')
+  expect(seen.toasts[0]).toContain('npm error offline')
+})
+
+test('a failing classifier is reported once and blocks nothing', async ($, on) => {
+  const seen = world(on, { pick: () => { throw new Error('no model') } })
+  await submit($, 'flash the board')
+  await submit($, 'fix the test')
+  expect(seen.context).toEqual([[], []])
+  expect(seen.toasts.length).toBe(1)
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'gpio', 'mine'])
+})
+
+test('matching off leaves results alone and runs nothing', { options: { matching: 'off' } }, async ($, on) => {
+  const seen = world(on)
+  await submit($, 'flash the board')
+  expect(await listed($)).toEqual(SERVED)
+  expect(await $.tool.call({ tool: GET, id: 'mia' } as any)).toMatchObject({ result: 'served mia' })
+  expect(seen.runs).toEqual([])
+  expect(seen.classified).toBe(0)
+})
+
+test('one context line is added when the pick changes, none when it stays', async ($, on) => {
+  let pick = 'embedded-iot'
+  const seen = world(on, { pick: () => pick })
+  await submit($, 'flash the board', { context: ['other'] })
+  await submit($, 'yes, do it')
+  pick = 'software-dev'
+  await submit($, 'review the diff')
+  expect(seen.context).toEqual([
+    ['other', 'Stored prompts that fit this request (profile embedded-iot): gpio. Use get_prompt or apply_template.'],
+    [],
+    ['Stored prompts that fit this request (profile software-dev): code-review. Use get_prompt or apply_template.'],
+  ])
+})
+
+test('slash commands and hidden prompts are not classified', async ($, on) => {
+  const seen = world(on)
+  await submit($, '/compact', { command: { name: 'compact', args: '' } })
+  await submit($, 'a notification', { isMeta: true })
+  expect(seen.classified).toBe(0)
+  expect(seen.runs).toEqual([])
+})

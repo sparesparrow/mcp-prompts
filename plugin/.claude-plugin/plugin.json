@@ -48,6 +48,19 @@
       "title": "Shared catalog URL",
       "description": "An https URL of a JSON catalog of prompts (for example on GitHub Pages), loaded at start. If it fails, the bundled prompts stay.",
       "default": ""
+    },
+    "profiles": {
+      "type": "string",
+      "title": "Allowed profiles",
+      "description": "Comma-separated profiles whose prompts fit this repository, for example embedded-iot,mia-vehicle. Empty works them out from the repository. A relevance filter for what is listed.",
+      "default": ""
+    },
+    "matching": {
+      "type": "string",
+      "title": "Prompt matching",
+      "description": "on lists only the prompts that fit the repository and the request; off lists all that the server serves.",
+      "options": ["on", "off"],
+      "default": "on"
     }
   }
 }
