@@ -14,6 +14,7 @@ pnpm run build           # tsc (declarations) then swc (JavaScript) into dist/; 
 pnpm run type-check      # tsc --noEmit, tests included
 pnpm run lint            # eslint on src; warnings are expected, errors fail CI
 pnpm test                # vitest run
+pnpm run test:mod        # tests of the plugin's hooks module; needs the claude CLI, CI does not run it
 pnpm run sync:plugin     # regenerate plugin/hooks/*.md from the library; a test fails if they drift
 pnpm run dev             # stdio server from source, restarting on change
 pnpm run dev:http        # HTTP server from source

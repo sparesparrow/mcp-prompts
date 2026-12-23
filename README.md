@@ -59,7 +59,7 @@ Keep a profile to what a folder needs: every served prompt costs a line in `list
 
 1. **Project `.mcp.json`** names the profile (table above). The hosted URL is enough: `{"mcpServers":{"mcp-prompts":{"type":"http","url":"https://mcp-prompts.vercel.app/mcp?profile=software-dev,agent-workflow"}}}`.
 2. **One user-scope server** for prompts you write: `claude mcp add -s user mcp-prompts-data -- npx -y @sparesparrow/mcp-prompts --prompts none --state-dir ~/.local/share/mcp-prompts`. Library prompts stay read-only and go in through pull requests; your own are saved here.
-3. **The plugin** gives the skills and hooks. Its server serves the whole library, so if you also use a project profile, tell the model to use the project's server by naming the profile in `CLAUDE.md`.
+3. **The plugin** gives the skills and hooks. Its server serves the whole library (in Claude Code it [lists what fits the work](#matching-prompts-to-the-work)), so if you also use a project profile, tell the model to use the project's server by naming the profile in `CLAUDE.md`.
 4. **When to use a prompt** is decided in three places, from strongest to weakest: a `metadata.triggers` entry on the prompt (the server's instructions then tell the model to use it unprompted, e.g. `checkpoint-review` before compaction, a pull request or a handoff); a hook (`PreCompact`, `SessionStart`) that cannot be forgotten; and a line in `CLAUDE.md`/`AGENTS.md` such as "before a PR apply `checkpoint-review`, after a merge apply `sdlc-retro`". `CLAUDE.md` is advice, a hook is enforcement.
 5. **When to add or refine a prompt**: `sdlc-retro` after every merged pull request (at most three edits; "nothing to change" is valid) and `checkpoint-review` item 8 at each milestone. Draft with `add_prompt` on a writable server; promote to `data/prompts` by pull request.
 6. **Subagents** inherit the parent's MCP tools unless their `tools` list says otherwise, so name `mcp__<server>__get_prompt` and `apply_template` in a subagent's `tools`, or deny the whole server with `disallowedTools: mcp__<server>`. Subagents defined by a plugin ignore their `mcpServers`, `hooks` and `permissionMode`. Where an agent name exists twice, managed settings win over `--agents`, then `.claude/agents/`, then `~/.claude/agents/`, then plugins.
@@ -203,7 +203,7 @@ or save changes. For those, install locally ([Quick Start](#quick-start)) or run
 
 ## Claude Code plugin
 
-The plugin starts the server for you, asks for your settings once, adds four skills that do the tool calls, and hooks that keep a checkpoint across compaction:
+The plugin starts the server for you, asks for your settings once, adds four skills that do the tool calls, lists the prompts that fit your work, and adds hooks that keep a checkpoint across compaction:
 
 ```
 /plugin install mcp-prompts --marketplace sparesparrow/mcp-prompts
@@ -221,6 +221,8 @@ Claude Code then asks for these settings; change them later in `/config`:
 | Default tags | Comma-separated tags the skills search unless you name others, such as `mia-dev`. |
 | Preferred language | `any`, `cs` or `en`: which version to pick when a prompt exists in more than one language. |
 | Shared catalog URL | An `https` URL of a JSON catalog, such as one on GitHub Pages (`PROMPTS_CATALOG_URL`). |
+| Allowed profiles | Comma-separated profiles whose prompts fit, such as `embedded-iot,mia-vehicle`. Empty (default) works them out from the repository. See [Matching prompts to the work](#matching-prompts-to-the-work). |
+| Prompt matching | `on` (default) lists only the prompts that fit the repository and the request; `off` lists all that the server serves. |
 
 The skills:
 
@@ -232,6 +234,32 @@ The skills:
 - `/mcp-prompts:checkpoint [pre-compact|pull-request|handoff|milestone]` runs the `checkpoint-review` template:
   what was achieved, the state, what is next, other directions, helpful skills and MCP servers, cost,
   deployability, and prompt upkeep. Claude also picks it by itself before a pull request or a handoff.
+
+### Matching prompts to the work
+
+`list_prompts` lists only the prompts that fit, both on the plugin's server and on a server named `mcp-prompts`:
+
+- **Allowed profiles**, once per session, from the first of: the *Allowed profiles* setting; `--profile` or
+  `MCP_PROMPTS_PROFILE` in the repository's `.mcp.json`; rules on the repository (a code project gives `software-dev`,
+  PlatformIO, Arduino or Android build files add `embedded-iot`, the `liberty-citations` skill adds
+  `liberty-citations`). `agent-workflow` is always added.
+- **Per request**, a small model picks one of the allowed profiles. `list_prompts` then lists `agent-workflow` and that
+  profile, and Claude is told the prompt ids. With no pick yet, and in a subagent, everything allowed is listed.
+- `get_prompt` and `apply_template` refuse library prompts outside the allowed profiles; `checkpoint-review` is never
+  hidden or refused. Your own prompts are not filtered.
+
+Limits:
+
+- Claude Code only. Other MCP clients keep the profiles their server was started with.
+- It is a relevance filter for what is listed, not a security control. Where anything fails, the call goes on
+  unfiltered and you get a notice.
+- Each request gets at most one profile besides `agent-workflow`, so work that spans two areas sees one of them.
+- A prompt from a shared catalog URL, or from the folders of a separately configured `mcp-prompts` server, that reuses
+  a library id is treated as the library prompt.
+- `list_categories` and `get_stats` are unchanged, so their counts can exceed what is listed.
+- On a server already started with `--profile`, matching can only narrow what it serves.
+- It is a hooks module, which Claude Code turns on by a rollout switch for installed plugins. Where it is off, nothing
+  is filtered.
 
 The hooks (`plugin/hooks/`), when the conversation is compacted:
 
