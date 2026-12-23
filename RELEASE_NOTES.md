@@ -1,5 +1,22 @@
 # Release notes
 
+## 4.6.0
+
+### Server
+- `apply_template` reports the version of the filled template in its structured result, as
+  `version`, so a record of its use can be compared across versions. The HTTP
+  `POST /v1/prompts/:id/apply` response is unchanged.
+
+### Prompt library pane
+- A second Claude Code plugin in the same marketplace, `prompt-library`, adds a pane beside the chat
+  for browsing the library by profile, with search and copy buttons for a prompt's text or an install
+  command. It installs from the repository, not from npm. See [pane/README.md](pane/README.md).
+
+### Upgrading
+Nothing to change: tools, prompt ids, endpoints and install options are the same, and `version` is an
+added field.
+
+---
 ## 4.5.2
 
 ### Claude Code plugin: prompts that fit the work

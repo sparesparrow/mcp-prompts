@@ -7,12 +7,12 @@
     "url": "https://github.com/sparesparrow/mcp-prompts",
     "source": "github"
   },
-  "version": "4.5.2",
+  "version": "4.6.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@sparesparrow/mcp-prompts",
-      "version": "4.5.2",
+      "version": "4.6.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {
