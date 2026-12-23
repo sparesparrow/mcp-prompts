@@ -3,7 +3,7 @@
 import type { Profile } from './pick'
 
 /** The published server that is asked: the one plugin/.mcp.json starts. */
-export const PACKAGE = '@sparesparrow/mcp-prompts@4.5.1'
+export const PACKAGE = '@sparesparrow/mcp-prompts@4.5.2'
 
 /** Resolves to the stdout of `mcp-prompts <args>` and rejects on a non-zero exit. */
 export type Run = (args: string[]) => Promise<string>
