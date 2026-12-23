@@ -536,7 +536,7 @@ has the settings and the client config.
 | `GET /v1/prompts?tags=a,b&search=text&category=c&isTemplate=true&limit=20&offset=0` | List prompt summaries, 20 by default and at most 50 (`limit` above 50 is a 400), with `total` and `has_more` |
 | `POST /v1/prompts` | Add a prompt (same fields as `add_prompt`) |
 | `GET` / `PUT` / `DELETE /v1/prompts/:id` | Read, update or delete one prompt |
-| `POST /v1/prompts/:id/apply` | Fill a template: `{ "variables": { ... } }` → `{ "result": "...", "missing": [], "unused": [] }` |
+| `POST /v1/prompts/:id/apply` | Fill a template: `{ "variables": { ... } }` → `{ "id": "...", "version": 1, "result": "...", "missing": [], "unused": [] }` |
 | `GET /v1/stats` | Same counts as `get_stats` |
 | `GET /mcp/tools`, `POST /mcp/tools/:name` | Call any MCP tool by name: `{ "arguments": { ... } }` |
 | `POST /mcp?…` | MCP itself (Streamable HTTP, stateless), for `claude mcp add --transport http`; the query string chooses a profile, prompts, templates and capabilities (see [Install a profile](#install-a-profile)) |
