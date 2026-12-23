@@ -75,27 +75,59 @@ async function readSession($: EngineInterface, options: PluginOptions): Promise<
 const idsOf = (session: Session, profiles: string[]) =>
   new Set(profiles.flatMap(name => [...(session.byProfile.get(name) ?? [])]))
 
-/** What one load of the module remembers. */
-type State = { loading?: Promise<Session>; pick?: string; isReported?: boolean }
+/** The longest a call or a prompt is held for the load: under the 10 s a hook is given. */
+const WAIT_MS = 5_000
 
-// A failed load is kept too, so an offline session does not wait for npx at every prompt.
-function load($: EngineInterface, options: PluginOptions, state: State): Promise<Session> {
-  return (state.loading ??= readSession($, options))
-}
+/** What one load of the module remembers. */
+type State = { loading?: Promise<Session | undefined>; failures: number; pick?: string; isReported?: boolean }
+
+const reasonOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
 
 async function report($: EngineInterface, state: State, reason: unknown) {
   if (state.isReported) return
   state.isReported = true
-  await $.ui.toast(`Prompt matching is off for this call: ${reason instanceof Error ? reason.message : String(reason)}`)
+  await $.ui.toast(`Prompt matching is off for this call: ${reasonOf(reason)}`)
+}
+
+/**
+ * The one load under way or done; undefined is a failed one. A first failure is retried by a later
+ * call, a second is kept, so an offline session does not wait for npx at every prompt.
+ */
+function load($: EngineInterface, options: PluginOptions, state: State): Promise<Session | undefined> {
+  return (state.loading ??= readSession($, options).catch(async error => {
+    state.failures++
+    if (state.failures === 1) {
+      state.loading = undefined
+      await report($, state, error)
+    } else {
+      await $.ui.toast(`Prompt matching is off for this session: ${reasonOf(error)}`)
+    }
+    return undefined
+  }))
+}
+
+/** The load, waited for a short while: a slow one goes on and serves a later call. */
+async function loadSoon($: EngineInterface, options: PluginOptions, state: State): Promise<Session | undefined> {
+  const loading = load($, options, state)
+  let stop = () => {}
+  const late = new Promise<undefined>(resolve => {
+    stop = $.clock.after(WAIT_MS, () => resolve(undefined)).cancel
+  })
+  try {
+    return await Promise.race([loading, late])
+  } finally {
+    stop()
+  }
 }
 
 export const register: Register = (on, options) => {
   if (options.matching === 'off') return
 
-  const state: State = {}
+  const state: State = { failures: 0 }
 
   on('session.start', async ($, e, next) => {
-    await load($, options, state)
+    // Not waited for: the session starts while npx runs. A failure is reported by load.
+    load($, options, state).catch(() => {})
     return next(e)
   }).catch(async ($, e, next) => {
     await report($, state, next.error.message)
@@ -104,7 +136,8 @@ export const register: Register = (on, options) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (e.command || e.isMeta) return next(e)
-    const session = await load($, options, state)
+    const session = await loadSoon($, options, state)
+    if (!session) return next(e)
     const previous = state.pick
     state.pick = await pickProfile(e.text, session.allowed, previous, async (text, labels) => {
       try {
@@ -127,7 +160,8 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: TOOLS }, async ($, e, next) => {
     // Everything that can fail comes before the first next(), so .catch passes the caller's own call on.
-    const session = await load($, options, state)
+    const session = await loadSoon($, options, state)
+    if (!session) return next(e)
 
     if (!String(e.tool).endsWith('__list_prompts')) {
       const { id } = e as { id?: unknown }
@@ -155,7 +189,7 @@ export const register: Register = (on, options) => {
           const body = pageOf(answer)
           if (body) return body
           unread = answer
-          throw new Error('not a page of prompts')
+          throw new Error('list_prompts answered with no page of prompts')
         },
         hidden,
         limit as number | undefined,
@@ -163,9 +197,12 @@ export const register: Register = (on, options) => {
       )
       return { result: JSON.stringify(page) }
     } catch (error) {
-      // An error or other text from the server comes back as it came.
-      if (unread) return unread
-      throw error
+      if (!unread) throw error
+      // A refusal or an error of the server's comes back as it came.
+      if (unread.deny !== undefined || unread.isError) return unread
+      // Anything else is not filtered: the caller's own query is asked, not the one made for filtering.
+      await report($, state, error)
+      return next(e)
     }
   }).catch(async ($, e, next) => {
     await report($, state, next.error.message)
@@ -173,13 +210,17 @@ export const register: Register = (on, options) => {
   })
 }
 
-/** The page a list_prompts answer holds, unless it is a refusal, an error or other text. */
-function pageOf(answer: { result?: unknown; isError?: boolean }): { prompts: Summary[]; has_more: boolean } | undefined {
-  if (answer.isError || typeof answer.result !== 'string') return undefined
-  try {
-    const page = JSON.parse(answer.result) as { prompts?: unknown; has_more?: unknown }
-    return Array.isArray(page?.prompts) ? { prompts: page.prompts as Summary[], has_more: page.has_more === true } : undefined
-  } catch {
-    return undefined
+/** The page a list_prompts answer holds, in its result or its text, unless it is an error or has none. */
+function pageOf(answer: { result?: unknown; text?: string; isError?: boolean }): { prompts: Summary[]; has_more: boolean } | undefined {
+  if (answer.isError) return undefined
+  for (const source of [answer.result, answer.text]) {
+    if (typeof source !== 'string') continue
+    try {
+      const page = JSON.parse(source) as { prompts?: unknown; has_more?: unknown }
+      if (Array.isArray(page?.prompts)) return { prompts: page.prompts as Summary[], has_more: page.has_more === true }
+    } catch {
+      // Not JSON; the other source may be.
+    }
   }
+  return undefined
 }

@@ -1,4 +1,4 @@
-import { test, expect } from 'claude-code/testing'
+import { test, expect, mock } from 'claude-code/testing'
 
 const LIST = 'mcp__plugin_mcp-prompts_prompts__list_prompts'
 const GET = 'mcp__plugin_mcp-prompts_prompts__get_prompt'
@@ -14,11 +14,13 @@ const PROFILES: Record<string, string[]> = {
 const LIBRARY = ['checkpoint-review', ...Object.values(PROFILES).flat()]
 const SERVED = [...LIBRARY, 'mine']
 
-type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; answer?: (e: any) => unknown }
+type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; served?: string[]; answer?: (e: any) => unknown }
 
 /** The engine beneath the mod: an embedded repository, a catalog of the profiles above and a server. */
-function world(on: any, { exit = 0, pick, files = ['platformio.ini'], answer }: Options = {}) {
-  const seen = { runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[] }
+function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = SERVED, answer }: Options = {}) {
+  // exit and gate can be changed while a test runs; the gate holds every catalog run back.
+  const seen = { exit, gate: Promise.resolve() as Promise<void>, clock: mock.clock(on), runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[] }
+  on('session.start', (_$: any, e: any) => ({ cwd: e.cwd }))
   on('session.root', () => ({ value: '/repo' }))
   on('fs.list', () => ({ value: files.map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0 })) }))
   on('fs.exists', () => ({ value: false }))
@@ -33,8 +35,10 @@ function world(on: any, { exit = 0, pick, files = ['platformio.ini'], answer }: 
     const wanted = pick === undefined ? 'embedded-iot' : pick()
     return { value: e.labels.find((label: string) => label.startsWith(`${wanted}:`)) }
   })
-  on('process.run', (_$: any, e: any) => {
+  on('process.run', async (_$: any, e: any) => {
     seen.runs.push({ argv: [...e.argv], init: e.init })
+    await seen.gate
+    const exit = seen.exit
     const args = e.argv.slice(e.argv.indexOf('mcp-prompts') + 1)
     const at = args.indexOf('--profile')
     const ids = at < 0 ? LIBRARY : PROFILES[args[at + 1]] ?? []
@@ -49,14 +53,21 @@ function world(on: any, { exit = 0, pick, files = ['platformio.ini'], answer }: 
     if (!e.tool.endsWith('list_prompts')) return { result: `served ${e.id}` }
     const offset = e.offset ?? 0
     const limit = e.limit ?? 20
-    const prompts = SERVED.slice(offset, offset + limit).map(id => ({ id }))
-    return { result: JSON.stringify({ total: SERVED.length, count: prompts.length, offset, limit, has_more: offset + limit < SERVED.length, prompts }) }
+    const prompts = served.slice(offset, offset + limit).map(id => ({ id }))
+    return { result: JSON.stringify({ total: served.length, count: prompts.length, offset, limit, has_more: offset + limit < served.length, prompts }) }
   })
   on('prompt.submit', (_$: any, e: any) => {
     seen.context.push(e.context ?? [])
     return { text: e.text, context: e.context }
   })
   return seen
+}
+
+/** Holds every catalog run until the returned function is called. */
+function hold(seen: { gate: Promise<void> }) {
+  let release = () => {}
+  seen.gate = new Promise<void>(resolve => { release = resolve })
+  return release
 }
 
 const submit = ($: any, text: string, more: object = {}) =>
@@ -146,24 +157,101 @@ test('arguments the server would refuse reach it as they are', async ($, on) => 
   expect(seen.lists.map(e => [e.limit, e.offset])).toEqual([[0, undefined], [51, undefined], [undefined, -1]])
 })
 
-test('a list_prompts error or a result that is not JSON comes back as it came', async ($, on) => {
-  let answer: any = { result: 'no such category', isError: true }
-  world(on, { answer: () => answer })
+test('a list_prompts error comes back as it came', async ($, on) => {
+  const seen = world(on, { answer: () => ({ result: 'no such category', isError: true }) })
   expect(await $.tool.call({ tool: LIST } as any)).toMatchObject({ result: 'no such category' })
-  answer = { result: 'not json' }
-  expect(await $.tool.call({ tool: LIST } as any)).toMatchObject({ result: 'not json' })
+  expect(seen.toasts).toEqual([])
 })
 
-test('a failing catalog passes calls and prompts through, with one notice', async ($, on) => {
+test('an answer that holds no page is reported once and the caller gets their own query', async ($, on) => {
+  const seen = world(on, { answer: e => ({ result: `saved to a file (${e.category} ${e.limit} ${e.offset})` }) })
+  const query = { tool: LIST, category: 'embedded', limit: 5, offset: 2 } as any
+  expect(await $.tool.call(query)).toMatchObject({ result: 'saved to a file (embedded 5 2)' })
+  expect(await $.tool.call(query)).toMatchObject({ result: 'saved to a file (embedded 5 2)' })
+  expect(seen.toasts.length).toBe(1)
+  expect(seen.toasts[0]).toContain('Prompt matching is off for this call: list_prompts answered with no page of prompts')
+})
+
+test('a page given as text is filtered when the result is not JSON', async ($, on) => {
+  const page = JSON.stringify({ has_more: false, prompts: [{ id: 'mia' }, { id: 'handoff' }] })
+  const seen = world(on, { answer: () => ({ result: [{ type: 'text', text: page }], text: page }) })
+  expect(await listed($)).toEqual(['handoff'])
+  expect(seen.toasts).toEqual([])
+})
+
+test('the filters of the caller reach every page that is read', async ($, on) => {
+  const served = Array.from({ length: 120 }, (_, i) => `own${i}`)
+  const seen = world(on, { served })
+  const filters = { category: 'embedded', tags: ['gpio'], search: 'pin', isTemplate: true }
+  const { result } = await $.tool.call({ tool: LIST, ...filters, limit: 10, offset: 100 } as any)
+  expect(JSON.parse(result as string)).toMatchObject({ total: 120, count: 10, offset: 100, has_more: true })
+  expect(seen.lists.map(e => e.offset)).toEqual([0, 50, 100])
+  for (const e of seen.lists) expect(e).toMatchObject(filters)
+})
+
+test('session.start starts the load and does not wait for it', async ($, on) => {
+  const seen = world(on)
+  const release = hold(seen)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: false })
+  await seen.clock.settle()
+  expect(seen.runs.length).toBe(1)
+  release()
+  await seen.clock.settle()
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'gpio', 'mine'])
+  expect(seen.runs.length).toBe(5)
+  expect(seen.toasts).toEqual([])
+})
+
+test('a call and a prompt wait 5 s for the load, then go on as they are', async ($, on) => {
+  const seen = world(on)
+  const release = hold(seen)
+  let list: string[] | undefined
+  const call = listed($).then(ids => { list = ids })
+  await seen.clock.settle()
+  await seen.clock.advance(4_999)
+  expect(list).toBe(undefined)
+  await seen.clock.advance(1)
+  await call
+  expect(list).toEqual(SERVED)
+
+  const prompt = submit($, 'flash the board')
+  await seen.clock.settle()
+  await seen.clock.advance(5_000)
+  await prompt
+  expect(seen.context).toEqual([[]])
+  expect(seen.classified).toBe(0)
+
+  // The same load finishes and serves later calls; nothing was reported.
+  release()
+  await seen.clock.settle()
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'gpio', 'mine'])
+  expect(seen.runs.length).toBe(5)
+  expect(seen.toasts).toEqual([])
+})
+
+test('a failed load is retried on a later call', async ($, on) => {
+  const seen = world(on, { exit: 1 })
+  expect(await listed($)).toEqual(SERVED)
+  seen.exit = 0
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'gpio', 'mine'])
+  expect(seen.toasts.length).toBe(1)
+  expect(seen.toasts[0]).toContain('for this call')
+})
+
+test('a catalog that fails twice passes calls and prompts through for the session', async ($, on) => {
   const seen = world(on, { exit: 1 })
   await submit($, 'flash the board')
-  expect(await listed($)).toEqual(SERVED)
-  expect(await listed($, { limit: 2, offset: 1 })).toEqual(['handoff', 'code-review'])
-  expect(await $.tool.call({ tool: GET, id: 'mia' } as any)).toMatchObject({ result: 'served mia' })
-  expect(seen.context).toEqual([[]])
   expect(seen.toasts.length).toBe(1)
   expect(seen.toasts[0]).toContain('Prompt matching is off for this call: ')
   expect(seen.toasts[0]).toContain('npm error offline')
+  expect(await listed($)).toEqual(SERVED)
+  expect(seen.toasts.length).toBe(2)
+  expect(seen.toasts[1]).toContain('Prompt matching is off for this session: ')
+  expect(await listed($, { limit: 2, offset: 1 })).toEqual(['handoff', 'code-review'])
+  expect(await $.tool.call({ tool: GET, id: 'mia' } as any)).toMatchObject({ result: 'served mia' })
+  expect(seen.context).toEqual([[]])
+  expect(seen.runs.length).toBe(2)
+  expect(seen.toasts.length).toBe(2)
 })
 
 test('a failing classifier is reported once and blocks nothing', async ($, on) => {
