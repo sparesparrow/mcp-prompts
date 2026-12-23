@@ -239,20 +239,29 @@ The skills:
 
 `list_prompts` lists only the prompts that fit, both on the plugin's server and on a server named `mcp-prompts`:
 
-- **Allowed profiles**, once per session, from the first of: the *Allowed profiles* setting; `--profile` or
-  `MCP_PROMPTS_PROFILE` in the repository's `.mcp.json`; rules on the repository (a code project gives `software-dev`,
+- **Allowed profiles**, once per session, from the first of: the *Allowed profiles* setting; `--profile`,
+  `MCP_PROMPTS_PROFILE` or a `?profile=` URL in `.mcp.json`; rules on the files (a code project gives `software-dev`,
   PlatformIO, Arduino or Android build files add `embedded-iot`, the `liberty-citations` skill adds
-  `liberty-citations`). `agent-workflow` is always added.
+  `liberty-citations`). `agent-workflow` is always added. Files and `.mcp.json` are read in the session's directory
+  and at the repository's root. If an mcp-prompts server there is narrowed with `prompts` or `templates`, nothing is
+  filtered.
 - **Per request**, a small model picks one of the allowed profiles. `list_prompts` then lists `agent-workflow` and that
   profile, and Claude is told the prompt ids. With no pick yet, and in a subagent, everything allowed is listed.
 - `get_prompt` and `apply_template` refuse library prompts outside the allowed profiles; `checkpoint-review` is never
   hidden or refused. Your own prompts are not filtered.
+- Results, searches included, are limited to what fits the repository and the request. The *Allowed profiles* and
+  *Prompt matching* settings widen them, and an allowed id can still be fetched directly.
 
 Limits:
 
 - Claude Code only. Other MCP clients keep the profiles their server was started with.
 - It is a relevance filter for what is listed, not a security control. Where anything fails, the call goes on
-  unfiltered and you get a notice.
+  unfiltered. A failure is reported in a notice; a slow load or a slow pick passes silently.
+- MCP slash commands and `prompts://` resources are not filtered.
+- Each typed prompt costs one small model call, when there is a profile to choose besides `agent-workflow`.
+- A user-scope mcp-prompts server started with `--profile` is not seen; set the *Allowed profiles* setting instead.
+- Matching reads the catalog with the plugin's *Package registry*. With `github` and no GitHub token that fails; set
+  the registry to `npm`.
 - Each request gets at most one profile besides `agent-workflow`, so work that spans two areas sees one of them.
 - A prompt from a shared catalog URL, or from the folders of a separately configured `mcp-prompts` server, that reuses
   a library id is treated as the library prompt.

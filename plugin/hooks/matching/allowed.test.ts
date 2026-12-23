@@ -1,9 +1,9 @@
 import { test, expect } from 'claude-code/testing'
-import { allowedProfiles } from './allowed'
+import { allowedProfiles, isNarrowed } from './allowed'
 
 const known = ['software-dev', 'agent-workflow', 'embedded-iot', 'liberty-citations', 'learning-loop']
 const none = { rootFiles: [], hasAndroidManifest: false, commandNames: [] }
-const mcp = (servers: unknown) => ({ ...none, mcpJson: JSON.stringify({ mcpServers: servers }) })
+const mcp = (servers: unknown) => ({ ...none, mcpJsons: [JSON.stringify({ mcpServers: servers })] })
 
 test('a bare directory allows only agent-workflow', () => {
   expect(allowedProfiles(undefined, none, known)).toEqual(['agent-workflow'])
@@ -19,7 +19,8 @@ test('embedded files add software-dev and embedded-iot', () => {
 })
 
 test('a manifest adds software-dev', () => {
-  const manifests = ['package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'CMakeLists.txt', 'pom.xml', 'Makefile', 'conanfile.py']
+  const manifests = ['package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'CMakeLists.txt', 'pom.xml', 'Makefile', 'conanfile.py',
+    'requirements.txt', 'setup.py', 'Gemfile', 'composer.json', 'deno.json', 'App.csproj', 'App.sln']
   for (const file of manifests) {
     expect(allowedProfiles(undefined, { ...none, rootFiles: [file] }, known))
       .toEqual(['agent-workflow', 'software-dev'])
@@ -40,7 +41,7 @@ test('the setting wins over .mcp.json and the files', () => {
 
 test('.mcp.json --profile is used when there is no setting', () => {
   const mcpJson = '{"mcpServers":{"mcp-prompts":{"command":"node","args":["dist/mcp-server-standalone.js","--profile","software-dev,learning-loop"]}}}'
-  expect(allowedProfiles(undefined, { ...none, rootFiles: ['platformio.ini'], mcpJson }, known))
+  expect(allowedProfiles(undefined, { ...none, rootFiles: ['platformio.ini'], mcpJsons: [mcpJson] }, known))
     .toEqual(['agent-workflow', 'software-dev', 'learning-loop'])
 })
 
@@ -66,7 +67,7 @@ test('reads --profile=a,b, repeated flags and several servers, with flags over e
 })
 
 test('a source with no known name falls through to the next', () => {
-  expect(allowedProfiles('typo', { ...none, mcpJson: '{not json' }, known)).toEqual(['agent-workflow'])
+  expect(allowedProfiles('typo', { ...none, mcpJsons: ['{not json'] }, known)).toEqual(['agent-workflow'])
   const facts = { ...mcp({ 'mcp-prompts': { args: ['--profile', 'nope'] } }), rootFiles: ['package.json'] }
   expect(allowedProfiles('typo', facts, known)).toEqual(['agent-workflow', 'software-dev'])
 })
@@ -74,11 +75,59 @@ test('a source with no known name falls through to the next', () => {
 test('.mcp.json of an unexpected shape is ignored', () => {
   for (const mcpJson of ['null', '[]', '{"mcpServers":null}', '{"mcpServers":{"mcp-prompts":null}}',
     '{"mcpServers":{"mcp-prompts":{"args":"--profile","env":null}}}', '{"mcpServers":{"mcp-prompts":{"args":["--profile"]}}}']) {
-    expect(allowedProfiles(undefined, { ...none, mcpJson }, known)).toEqual(['agent-workflow'])
+    expect(allowedProfiles(undefined, { ...none, mcpJsons: [mcpJson] }, known)).toEqual(['agent-workflow'])
   }
 })
 
 test('rules add only profiles the library has', () => {
   expect(allowedProfiles(undefined, { ...none, rootFiles: ['platformio.ini'] }, ['agent-workflow', 'embedded-iot']))
     .toEqual(['agent-workflow', 'embedded-iot'])
+})
+
+test('a server reached by url is ours and its profile query is read', () => {
+  const url = 'https://mcp-prompts.vercel.app/mcp?profile=mia-vehicle,agent-workflow&profile=learning-loop'
+  expect(allowedProfiles(undefined, mcp({ prompts: { type: 'http', url } }), [...known, 'mia-vehicle']))
+    .toEqual(['agent-workflow', 'mia-vehicle', 'learning-loop'])
+  expect(allowedProfiles(undefined, mcp({ other: { url: 'https://example.com/mcp?profile=learning-loop' } }), known))
+    .toEqual(['agent-workflow'])
+  expect(allowedProfiles(undefined, mcp({ 'mcp-prompts': { url: 'not a url' } }), known)).toEqual(['agent-workflow'])
+})
+
+test('several .mcp.json files are merged, the nearer one winning by server name', () => {
+  const file = (servers: unknown) => JSON.stringify({ mcpServers: servers })
+  const facts = {
+    ...none,
+    mcpJsons: [
+      file({ 'mcp-prompts': { args: ['--profile', 'software-dev'] }, 'mcp-prompts-2': { args: ['--profile', 'embedded-iot'] } }),
+      file({ 'mcp-prompts': { args: ['--profile', 'learning-loop'] } }),
+    ],
+  }
+  expect(allowedProfiles(undefined, facts, known)).toEqual(['agent-workflow', 'learning-loop', 'embedded-iot'])
+})
+
+test('a server of ours narrowed by prompts or templates is noticed', () => {
+  const url = 'https://mcp-prompts.vercel.app/mcp'
+  for (const server of [
+    { args: ['--prompts', 'handoff'] },
+    { args: ['--templates=tag:voice'] },
+    { env: { MCP_PROMPTS_PROMPTS: 'handoff' } },
+    { env: { MCP_PROMPTS_TEMPLATES: 'none' } },
+    { url: `${url}?prompts=handoff` },
+    { url: `${url}?profile=software-dev&templates=none` },
+  ]) {
+    expect(isNarrowed(mcp({ 'mcp-prompts': server }).mcpJsons)).toBe(true)
+  }
+})
+
+test('all, an empty value, another server or no .mcp.json is not narrowing', () => {
+  for (const server of [
+    { args: ['--profile', 'software-dev', '--exclude', 'handoff'] },
+    { args: ['--prompts', 'all'], env: { MCP_PROMPTS_PROMPTS: 'handoff' } },
+    { env: { MCP_PROMPTS_PROMPTS: '', MCP_PROMPTS_TEMPLATES: 'all' } },
+  ]) {
+    expect(isNarrowed(mcp({ 'mcp-prompts': server }).mcpJsons)).toBe(false)
+  }
+  expect(isNarrowed(mcp({ other: { args: ['--prompts', 'handoff'] } }).mcpJsons)).toBe(false)
+  expect(isNarrowed([])).toBe(false)
+  expect(isNarrowed(['{not json'])).toBe(false)
 })

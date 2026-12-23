@@ -1,10 +1,11 @@
 // Wires the matching to Claude Code's events. It filters what is listed for relevance only: on any
 // failure the call or prompt goes on as it was. A failure is reported once; a load that keeps
 // failing shows two notices, one when it first fails and one when it is given up for the session.
-// A slow load passes calls and prompts through with no notice.
+// A slow load passes calls and prompts through with no notice, and a slow classifier keeps the
+// previous pick.
 
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
-import { allowedProfiles, type RepoFacts } from './allowed'
+import { allowedProfiles, isNarrowed, type RepoFacts } from './allowed'
 import { knownProfiles, membership, PACKAGE, type Run } from './membership'
 import { filteredPage, type Summary } from './page'
 import { pickProfile, visibleProfiles, type Profile } from './pick'
@@ -57,18 +58,37 @@ function runner($: EngineInterface, options: PluginOptions): Run {
   }
 }
 
-async function repoFacts($: EngineInterface): Promise<RepoFacts> {
-  const root = await $.session.root()
+/** The repository's root, when there is one, then the session's directory when it is another. */
+async function roots($: EngineInterface): Promise<string[]> {
+  const repoRoot = (await $.session.repo())?.root
+  const sessionRoot = await $.session.root()
+  return Array.from(new Set([...(typeof repoRoot === 'string' && repoRoot !== '' ? [repoRoot] : []), sessionRoot]))
+}
+
+async function factsAt($: EngineInterface, root: string) {
   const rootFiles = (await $.fs.list(root)).filter(entry => entry.kind !== 'dir').map(entry => entry.name)
   const manifests = await Promise.all(MANIFEST_PATHS.map(path => $.fs.exists(`${root}/${path}`)))
   const mcpJson = rootFiles.includes('.mcp.json') ? String(await $.fs.read(`${root}/.mcp.json`)) : undefined
-  const commandNames = (await $.command.list()).map(command => command.name)
-  return { rootFiles, hasAndroidManifest: manifests.includes(true), mcpJson, commandNames }
+  return { rootFiles, hasAndroidManifest: manifests.includes(true), mcpJson }
 }
 
-async function readSession($: EngineInterface, options: PluginOptions): Promise<Session> {
+async function repoFacts($: EngineInterface): Promise<RepoFacts> {
+  const found = await Promise.all((await roots($)).map(root => factsAt($, root)))
+  return {
+    rootFiles: found.flatMap(facts => facts.rootFiles),
+    hasAndroidManifest: found.some(facts => facts.hasAndroidManifest),
+    mcpJsons: found.flatMap(facts => (facts.mcpJson === undefined ? [] : [facts.mcpJson])),
+    commandNames: (await $.command.list()).map(command => command.name),
+  }
+}
+
+/** null: this repository is left unfiltered. */
+async function readSession($: EngineInterface, options: PluginOptions): Promise<Session | null> {
   const run = runner($, options)
   const [profiles, facts] = await Promise.all([knownProfiles(run), repoFacts($)])
+  // Working out what such a selection holds is the server's job; filtering by profile could refuse
+  // ids the project asked for.
+  if (isNarrowed(facts.mcpJsons ?? [])) return null
   const setting = typeof options.profiles === 'string' ? options.profiles : undefined
   const names = allowedProfiles(setting, facts, profiles.map(profile => profile.name))
   const allowed = names.map(name => profiles.find(profile => profile.name === name) ?? { name, description: '' })
@@ -81,8 +101,11 @@ const idsOf = (session: Session, profiles: string[]) =>
 /** The longest a call or a prompt is held for the load: under the 10 s a hook is given. */
 const WAIT_MS = 5_000
 
+/** The longest a prompt is held for the classifier; with the load's wait, still under 10 s. */
+const CLASSIFY_MS = 3_000
+
 /** What one load of the module remembers. */
-type State = { loading?: Promise<Session | undefined>; failures: number; pick?: string; isReported?: boolean }
+type State = { loading?: Promise<Session | null | undefined>; failures: number; pick?: string; isReported?: boolean }
 
 const reasonOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
 
@@ -96,7 +119,7 @@ async function report($: EngineInterface, state: State, reason: unknown) {
  * The one load under way or done; undefined is a failed one. A first failure is retried by a later
  * call, a second is kept, so an offline session does not wait for npx at every prompt.
  */
-function load($: EngineInterface, options: PluginOptions, state: State): Promise<Session | undefined> {
+function load($: EngineInterface, options: PluginOptions, state: State): Promise<Session | null | undefined> {
   return (state.loading ??= readSession($, options).catch(async error => {
     state.failures++
     if (state.failures === 1) {
@@ -109,19 +132,21 @@ function load($: EngineInterface, options: PluginOptions, state: State): Promise
   }))
 }
 
-/** The load, waited for a short while: a slow one goes on and serves a later call. */
-async function loadSoon($: EngineInterface, options: PluginOptions, state: State): Promise<Session | undefined> {
-  const loading = load($, options, state)
+/** What `work` resolves to, or undefined once `ms` have passed; `work` goes on either way. */
+async function within<T>($: EngineInterface, ms: number, work: Promise<T>): Promise<T | undefined> {
   let stop = () => {}
   const late = new Promise<undefined>(resolve => {
-    stop = $.clock.after(WAIT_MS, () => resolve(undefined)).cancel
+    stop = $.clock.after(ms, () => resolve(undefined)).cancel
   })
   try {
-    return await Promise.race([loading, late])
+    return await Promise.race([work, late])
   } finally {
     stop()
   }
 }
+
+/** The load, waited for a short while: a slow one goes on and serves a later call. */
+const loadSoon = ($: EngineInterface, options: PluginOptions, state: State) => within($, WAIT_MS, load($, options, state))
 
 const EVAL = 'match-eval'
 
@@ -188,7 +213,7 @@ export const register: Register = (on, options) => {
     const previous = state.pick
     state.pick = await pickProfile(e.text, session.allowed, previous, async (text, labels) => {
       try {
-        return await $.model.classify(text, labels)
+        return await within($, CLASSIFY_MS, $.model.classify(text, labels))
       } catch (error) {
         await report($, state, error)
         throw error

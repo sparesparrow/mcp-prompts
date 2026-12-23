@@ -17,8 +17,8 @@ function fake(answer: string | undefined) {
   return { calls, classify }
 }
 
-// The real classifier names no label when a label carries its description, so the labels are bare
-// names and the descriptions go with the request.
+// The real classifier named no label when labels carried the library's long descriptions, so the
+// labels are bare names and the descriptions go with the request.
 test('the labels are bare names, and the text holds each name, its description and the request', async () => {
   const { calls, classify } = fake('embedded-iot')
   expect(await pickProfile('flash the board', allowed, 'software-dev', classify)).toBe('embedded-iot')
@@ -59,4 +59,10 @@ test('a pick is visible with agent-workflow, and no pick shows all that is allow
   expect(visibleProfiles(['agent-workflow', 'software-dev', 'embedded-iot'], 'embedded-iot'))
     .toEqual(['agent-workflow', 'embedded-iot'])
   expect(visibleProfiles(['agent-workflow', 'software-dev'], undefined)).toEqual(['agent-workflow', 'software-dev'])
+})
+
+test('at most the first 4000 characters of the request are sent', async () => {
+  const { calls, classify } = fake('none')
+  await pickProfile(`${'a'.repeat(4000)}TAIL`, allowed, undefined, classify)
+  expect(calls[0]!.text.endsWith(`Request:\n${'a'.repeat(4000)}`)).toBe(true)
 })

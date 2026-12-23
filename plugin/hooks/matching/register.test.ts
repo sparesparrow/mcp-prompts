@@ -14,17 +14,23 @@ const PROFILES: Record<string, string[]> = {
 const LIBRARY = ['checkpoint-review', ...Object.values(PROFILES).flat()]
 const SERVED = [...LIBRARY, 'mine']
 
-type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; served?: string[]; answer?: (e: any) => unknown; samples?: { text: string; expect: string }[] }
+type Options = { exit?: number; pick?: () => string | undefined; files?: string[]; served?: string[]; answer?: (e: any) => unknown; samples?: { text: string; expect: string }[]
+  /** Root and repository root of the session, and the files of directories by path. */
+  root?: string; repo?: string | null; tree?: Record<string, Record<string, string>> }
 
 /** The engine beneath the mod: an embedded repository, a catalog of the profiles above and a server. */
-function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = SERVED, answer, samples = [] }: Options = {}) {
+function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = SERVED, answer, samples = [], root = '/repo', repo = '/repo', tree }: Options = {}) {
+  const dirs = tree ?? { [root]: Object.fromEntries(files.map(name => [name, '{}'])) }
   // exit and gate can be changed while a test runs; the gate holds every catalog run back.
-  const seen = { exit, gate: Promise.resolve() as Promise<void>, clock: mock.clock(on), runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[], commands: [] as any[] }
+  const seen = { exit, gate: Promise.resolve() as Promise<void>, model: Promise.resolve() as Promise<void>, asked: [] as string[], clock: mock.clock(on), runs: [] as { argv: string[]; init: any }[], toasts: [] as string[], lists: [] as any[], classified: 0, context: [] as (readonly string[])[], commands: [] as any[] }
   on('session.start', (_$: any, e: any) => ({ cwd: e.cwd }))
-  on('session.root', () => ({ value: '/repo' }))
-  on('fs.list', () => ({ value: files.map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0 })) }))
+  on('session.root', () => ({ value: root }))
+  on('session.repo', () => ({ value: repo === null ? null : { root: repo, remote: null, internal: false } }))
+  on('fs.list', (_$: any, e: any) => ({ value: Object.keys(dirs[e.path] ?? {}).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0 })) }))
   on('fs.exists', () => ({ value: false }))
-  on('fs.read', (_$: any, e: any) => ({ value: e.path.endsWith('/hooks/matching/samples.json') ? JSON.stringify(samples) : '{}' }))
+  on('fs.read', (_$: any, e: any) => ({ value: e.path.endsWith('/hooks/matching/samples.json')
+    ? JSON.stringify(samples)
+    : dirs[e.path.slice(0, e.path.lastIndexOf('/'))]?.[e.path.slice(e.path.lastIndexOf('/') + 1)] ?? '{}' }))
   on('command.list', () => ({ value: [] }))
   on('command.register', (_$: any, e: any) => {
     seen.commands.push(e)
@@ -34,8 +40,10 @@ function world(on: any, { exit = 0, pick, files = ['platformio.ini'], served = S
     seen.toasts.push(JSON.stringify(e))
     return { value: undefined }
   })
-  on('model.classify', (_$: any, e: any) => {
+  on('model.classify', async (_$: any, e: any) => {
     seen.classified++
+    seen.asked.push(e.text)
+    await seen.model
     const wanted = pick === undefined ? 'embedded-iot' : pick()
     return { value: e.labels.find((label: string) => label === wanted) }
   })
@@ -353,4 +361,54 @@ test('session.start declares match-eval, hidden from the menu', async ($, on) =>
   const seen = world(on)
   await $.session.start({ cwd: '/repo', surface: null, isInteractive: false })
   expect(seen.commands.map(e => [e.name, e.isHidden])).toEqual([['match-eval', true]])
+})
+
+test('in a subdirectory the manifests and .mcp.json of the repository root count too', async ($, on) => {
+  const mcpJson = JSON.stringify({ mcpServers: { 'mcp-prompts': { args: ['--profile', 'mia-vehicle'] } } })
+  world(on, { root: '/repo/sub', repo: '/repo', tree: { '/repo': { '.mcp.json': mcpJson }, '/repo/sub': {} } })
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'mia', 'mine'])
+})
+
+test('in a subdirectory a manifest of the repository root counts', async ($, on) => {
+  world(on, { root: '/repo/sub', repo: '/repo', tree: { '/repo': { 'requirements.txt': '' }, '/repo/sub': {} } })
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'mine'])
+})
+
+test('outside a repository the session root alone is read', async ($, on) => {
+  const seen = world(on, { repo: null, files: ['App.csproj'] })
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'code-review', 'mine'])
+  expect(seen.toasts).toEqual([])
+})
+
+test('a repository whose server narrows with prompts is left unfiltered, silently', async ($, on) => {
+  const mcpJson = JSON.stringify({ mcpServers: { 'mcp-prompts': { args: ['--prompts', 'mia'] } } })
+  const seen = world(on, { tree: { '/repo': { '.mcp.json': mcpJson, 'platformio.ini': '' } } })
+  await submit($, 'flash the board')
+  expect(await listed($)).toEqual(SERVED)
+  expect(await $.tool.call({ tool: GET, id: 'mia' } as any)).toMatchObject({ result: 'served mia' })
+  expect(seen.context).toEqual([[]])
+  expect(seen.classified).toBe(0)
+  expect(seen.toasts).toEqual([])
+  expect(seen.runs.length).toBe(1)
+})
+
+test('a classifier that takes over 3 s keeps the previous pick and is not a failure', async ($, on) => {
+  let pick = 'embedded-iot'
+  const seen = world(on, { pick: () => pick })
+  await submit($, 'flash the board')
+  pick = 'software-dev'
+  let release = () => {}
+  seen.model = new Promise<void>(resolve => { release = resolve })
+  let isDone = false
+  const prompt = submit($, 'review the diff').then(() => { isDone = true })
+  await seen.clock.settle()
+  await seen.clock.advance(2_999)
+  expect(isDone).toBe(false)
+  await seen.clock.advance(1)
+  await prompt
+  expect(seen.context[1]).toEqual([])
+  release()
+  await seen.clock.settle()
+  expect(await listed($)).toEqual(['checkpoint-review', 'handoff', 'gpio', 'mine'])
+  expect(seen.toasts).toEqual([])
 })
