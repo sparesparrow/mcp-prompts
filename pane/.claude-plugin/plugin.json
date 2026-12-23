@@ -1,0 +1,15 @@
+{
+  "name": "prompt-library",
+  "displayName": "Prompt library pane",
+  "version": "0.1.0",
+  "description": "A pane for browsing the mcp-prompts library: profiles, search, and copy buttons for a prompt's text or an install command",
+  "author": {
+    "name": "sparesparrow",
+    "url": "https://github.com/sparesparrow"
+  },
+  "homepage": "https://github.com/sparesparrow/mcp-prompts/tree/main/pane",
+  "repository": "https://github.com/sparesparrow/mcp-prompts",
+  "license": "MIT",
+  "keywords": ["prompts", "mcp", "pane"],
+  "types": "./types/index.d.ts"
+}

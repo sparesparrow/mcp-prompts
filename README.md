@@ -247,6 +247,20 @@ Set `MCP_PROMPTS_CHECKPOINT_HOOKS=off` in your environment to turn both hooks of
 The plugin runs the server with `npx`, pinned to the plugin's version. For that one command it uses its own npm
 settings file (`plugin/npmrc/`) instead of your `~/.npmrc`, so a registry mirror or proxy set there is not used.
 
+### Prompt library pane
+
+A second plugin in the same marketplace, `prompt-library`, adds a pane beside the Claude Code chat for browsing
+the library: pick a profile, search, open a prompt to read it, and copy its text or the command that installs
+that profile. It reads `data/prompts` from the project (a checkout or `node_modules/@sparesparrow/mcp-prompts`)
+with the server's own rules, and needs no server running:
+
+```
+/plugin install prompt-library --marketplace sparesparrow/mcp-prompts
+```
+
+`/prompt-library` reopens the pane, and `/prompt-library <path>` points it at another library. See
+[pane/README.md](pane/README.md).
+
 ## Quick Start
 
 To use the hosted server instead of installing anything, see [Install by URL](#install-by-url-nothing-to-install).

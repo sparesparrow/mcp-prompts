@@ -1,0 +1,2 @@
+# Claude Code writes this when it loads the folder as a mod; the types it extends stay in .claude-plugin/types, which ignores itself.
+tsconfig.json
