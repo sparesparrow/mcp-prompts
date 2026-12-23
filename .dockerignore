@@ -53,3 +53,6 @@ scripts
 site
 index.html
 prompt-files.json
+
+# The prompt library pane, a Claude Code mod
+pane

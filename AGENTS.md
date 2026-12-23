@@ -39,6 +39,7 @@ CI (`.github/workflows/test-matrix.yml`) runs lint, type-check, tests and build 
 - `src/plugin-hooks.ts`: the plugin hook texts, generated from the library.
 - `src/core`, `src/adapters` and `src/mcp/mcp-server.ts`: an older hexagonal implementation. Neither binary uses it, so don't extend it.
 - `archive/aws` and `cdk/`: the AWS adapters, Lambda handlers and CDK stack.
+- `plugin/`: the Claude Code plugin (skills, hooks, the server's `.mcp.json`). `pane/`: the `prompt-library` mod, a pane for browsing the library; its `hooks/library.ts` repeats the loading and profile rules of `src/prompt-store.ts`, and `src/pane-library.test.ts` fails when they disagree. Both are listed in `.claude-plugin/marketplace.json`.
 
 ## Rules for this codebase
 

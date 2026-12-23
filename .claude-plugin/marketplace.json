@@ -12,6 +12,13 @@
       "description": "A prompt library with templates: find, fill and save prompts, with your own folder, tags, language and catalog.",
       "category": "productivity",
       "tags": ["prompts", "templates", "mcp"]
+    },
+    {
+      "name": "prompt-library",
+      "source": "./pane",
+      "description": "A pane beside the chat for browsing the mcp-prompts library: profiles, search, and copy buttons for a prompt's text or an install command.",
+      "category": "productivity",
+      "tags": ["prompts", "mcp", "pane"]
     }
   ]
 }
