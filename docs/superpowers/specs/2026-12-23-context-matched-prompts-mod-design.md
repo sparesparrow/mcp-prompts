@@ -111,7 +111,7 @@ once. A setting, `matching: off`, turns it off.
 
 If any of these fails, stop and revise this design.
 
-## Changes made while building (not yet approved)
+## Changes made while building (approved)
 
 - Source 2 also reads `?profile=` from a server's `url`. A repository whose server narrows with
   `prompts` or `templates` is left unfiltered, so ids it asked for are never refused.
