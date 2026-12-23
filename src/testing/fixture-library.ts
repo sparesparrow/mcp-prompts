@@ -34,7 +34,7 @@ export function makeFixtureLibrary(): FixtureLibrary {
   write(path.join(library, 'root-note.json'), plain('root-note', ['x']));
   write(path.join(library, 'alpha', 'a-plain.json'), plain('a-plain', ['x']));
   write(path.join(library, 'alpha', 'a-greet.json'), {
-    id: 'a-greet', name: 'Greeting', description: 'Greets someone', content: 'Hello {{who}} from {{place}}',
+    id: 'a-greet', name: 'Greeting', description: 'Greets someone', version: '2.1.0', content: 'Hello {{who}} from {{place}}',
     isTemplate: true, variables: ['who', { name: 'place', description: 'Where from' }], tags: ['y'],
   });
   write(path.join(library, 'alpha', 'deep', 'a-deep.json'), { ...plain('a-deep', ['z']), isTemplate: true, content: 'Deep {{x}}', variables: ['x'] });

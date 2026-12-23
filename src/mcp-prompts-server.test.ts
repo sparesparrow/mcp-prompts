@@ -121,11 +121,19 @@ describe('tools over a fixture library', () => {
     expect(partial.content[0].text).toBe('Hello you from {{place}}');
     expect(partial.content[1].text).toContain('Not filled: {{place}}');
     expect(partial.content[1].text).toContain('plcae');
-    expect(partial.structuredContent).toEqual({ id: 'a-greet', text: 'Hello you from {{place}}', missing: ['place'], unused: ['plcae'] });
+    expect(partial.structuredContent).toEqual({ id: 'a-greet', version: '2.1.0', text: 'Hello you from {{place}}', missing: ['place'], unused: ['plcae'] });
 
     const full = await call(client, 'apply_template', { id: 'a-greet', variables: { who: 'you', place: 'here' } });
     expect(full.content).toHaveLength(1);
     expect(full.structuredContent).toMatchObject({ text: 'Hello you from here', missing: [], unused: [] });
+  });
+
+  it('reports the version of the template it filled', async () => {
+    const client = await connect({ store: store() });
+    const prompt = await call(client, 'get_prompt', { id: 'a-greet' });
+    const filled = await call(client, 'apply_template', { id: 'a-greet', variables: { who: 'you', place: 'here' } });
+    expect(prompt.structuredContent?.version).toBe('2.1.0');
+    expect(filled.structuredContent?.version).toBe('2.1.0');
   });
 
   it('adds with a chosen id, refuses a taken one, and reports that the change is in memory only', async () => {
