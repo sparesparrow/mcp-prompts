@@ -5,7 +5,7 @@
 ### Server
 - `apply_template` reports the version of the filled template in its structured result, as
   `version`, so a record of its use can be compared across versions. The HTTP
-  `POST /v1/prompts/:id/apply` response is unchanged.
+  `POST /v1/prompts/:id/apply` response carries `version` too.
 
 ### Prompt library pane
 - A second Claude Code plugin in the same marketplace, `prompt-library`, adds a pane beside the chat
@@ -14,7 +14,7 @@
 
 ### Upgrading
 Nothing to change: tools, prompt ids, endpoints and install options are the same, and `version` is an
-added field.
+added field in both responses.
 
 ---
 ## 4.5.2
