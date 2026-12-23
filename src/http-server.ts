@@ -303,6 +303,7 @@ function buildRoutes(store: PromptStore, serverOptions: ServerOptions, access: A
         // `warnings` (only when there are some) names block tags and partials left as text.
         res.json({
           id: req.params.id,
+          version: store.get(req.params.id).version,
           result: rendered.text,
           missing: rendered.missing,
           unused: rendered.unused,

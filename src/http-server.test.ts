@@ -150,7 +150,7 @@ describe('http-server over HTTP', () => {
     expect(updated.json).toMatchObject({ name: 'Greeting v2', version: 2 });
 
     const applied = await request('POST', `/v1/prompts/${id}/apply`, { variables: { who: 'Brno', place: 'MCP' } });
-    expect(applied.json).toEqual({ id, result: 'Hello Brno from MCP', missing: [], unused: [] });
+    expect(applied.json).toEqual({ id, version: 2, result: 'Hello Brno from MCP', missing: [], unused: [] });
     // A value left out or misspelt is reported, as the MCP tool does, instead of only staying in the text.
     const partial = await request('POST', `/v1/prompts/${id}/apply`, { variables: { who: 'Brno', plcae: 'MCP' } });
     expect(partial.json).toMatchObject({ result: 'Hello Brno from {{place}}', missing: ['place'], unused: ['plcae'] });
