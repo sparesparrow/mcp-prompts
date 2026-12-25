@@ -112,7 +112,7 @@ test('the catalog is read once, from the pinned package, with the plugin setting
   // finds no binary.
   const prefix = argv[3]!
   expect(prefix.endsWith('/npmrc')).toBe(true)
-  expect(argv).toEqual(['npx', '-y', '--prefix', prefix, '--package', '@sparesparrow/mcp-prompts@4.5.2', 'mcp-prompts', 'profiles', '--json'])
+  expect(argv).toEqual(['npx', '-y', '--prefix', prefix, '--package', '@sparesparrow/mcp-prompts@4.6.0', 'mcp-prompts', 'profiles', '--json'])
   expect(init.timeoutMs).toBe(30000)
   expect(init.env.NPM_CONFIG_USERCONFIG.endsWith('/npmrc/npm.npmrc')).toBe(true)
   expect(init.env).toEqual({
